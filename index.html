@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Guia de Plantas RA</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
+  <script src="js/plantas.js"></script>
+</head>
+<body>
+
+  <!-- Camera ao vivo (fundo da RA) -->
+  <video id="camera" playsinline muted autoplay></video>
+
+  <!-- Tela inicial -->
+  <div id="tela-inicial" class="overlay">
+    <div class="inicio-card">
+      <div class="logo">🌿</div>
+      <h1>Guia de Plantas RA</h1>
+      <p>Aponte a câmera para uma planta. A inteligência artificial reconhece a espécie e mostra como cuidar dela.</p>
+      <button id="btn-iniciar" disabled>Iniciar câmera</button>
+      <small id="status-inicial">Carregando inteligência artificial...</small>
+    </div>
+  </div>
+
+  <!-- HUD da RA -->
+  <div id="hud" class="hidden">
+    <div id="topo">
+      <span class="pill"><span class="ponto"></span> IA ativa</span>
+      <span class="pill" id="fps"></span>
+    </div>
+
+    <div id="mira">
+      <span></span><span></span><span></span><span></span>
+      <div id="etiqueta" class="hidden">
+        <span id="etiqueta-emoji">🌱</span>
+        <b id="etiqueta-nome"></b>
+      </div>
+    </div>
+    <p id="dica">Aponte para uma planta</p>
+
+    <div id="cartao" class="hidden">
+      <div class="cartao-topo">
+        <div>
+          <h2 id="c-nome"></h2>
+          <i id="c-cientifico"></i>
+        </div>
+        <span id="c-pets" class="chip"></span>
+      </div>
+      <div class="linhas">
+        <div class="linha"><span class="ico">💧</span><div><small>REGA</small><b id="c-rega"></b></div></div>
+        <div class="linha"><span class="ico">☀️</span><div><small>LUZ</small><b id="c-luz"></b></div></div>
+      </div>
+      <p id="c-cuidados"></p>
+      <p class="curiosidade">💡 <span id="c-curiosidade"></span></p>
+      <div class="confianca">
+        <small>Certeza da IA</small>
+        <div class="barra"><div id="c-barra"></div></div>
+        <b id="c-pct"></b>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="recorte" width="224" height="224" hidden></canvas>
+  <script src="js/app.js"></script>
+</body>
+</html>
