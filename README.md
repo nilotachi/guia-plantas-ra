@@ -30,14 +30,3 @@ assets/modelo-plantas.json    "memória" das plantas (gerado pelo treino)
 ferramentas/treinar.html      gera o modelo-plantas.json a partir das fotos
 fotos/planta1..N, fotos/fundo fotos de referência (não são publicadas)
 ```
-
-## Treinar com novas fotos
-
-1. Coloque as fotos (JPG) em `fotos/planta1`, `fotos/planta2`, ... e `fotos/fundo`.
-2. A ordem das pastas corresponde à ordem das plantas em `js/plantas.js`.
-3. Abra `ferramentas/treinar.html` pelo servidor de desenvolvimento (que aceita salvar arquivos) e clique em **Treinar**.
-
-## Publicar no GitHub Pages
-
-O GitHub Pages fornece HTTPS, que o iPhone exige para liberar a câmera.
-App: `https://nilotachi.github.io/guia-plantas-ra/`
