@@ -1,0 +1,9 @@
+AIY Vision Classifier Plants V1 (Google)
+Licença: Apache License 2.0 — https://www.apache.org/licenses/LICENSE-2.0
+Origem: TensorFlow Hub / Kaggle Models, "aiy/vision/classifier/plants_V1" (módulo TF1).
+
+Modificações feitas para este projeto (dez/2026):
+- convertido para TensorFlow.js (graph model, tensorflowjs_converter 4.22, pesos em uint8);
+- operações FakeQuantWithMinMaxVars substituídas: pesos pré-calculados, ativações por recorte min/max.
+Entrada "hub_input/images" (float 0–1, 224×224); saída "prediction" (2.102 probabilidades).
+Detalhes em docs/ARQUITETURA.md.

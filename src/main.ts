@@ -1,23 +1,14 @@
 // =====================================================================
 //  Guia de Plantas RA - reconhecimento de plantas com IA no navegador
-//  Camera ao vivo + MobileNet (TensorFlow.js) + vizinhos mais proximos
+//  Câmera ao vivo + motor híbrido (AIY Plants + MobileNet, TensorFlow.js)
+//  + vizinhos mais próximos com votação balanceada (src/motor)
 //
-//  Passo 1 da v2: mesmo comportamento da v1, agora em TypeScript + Vite.
-//  O motor híbrido, os estados e o novo cartão vêm nos próximos passos.
+//  A máquina de estados e o novo cartão vêm no próximo passo.
 // =====================================================================
 import "./estilo.css";
 import * as tf from "@tensorflow/tfjs-core";
-import "@tensorflow/tfjs-backend-webgl";
-import * as mobilenet from "@tensorflow-models/mobilenet";
+import { Motor, recortarCentro } from "./motor";
 import { CATALOGO, buscarPlanta, ehClasseEspecial, textoPets, validarCatalogo, type Planta } from "./catalogo";
-
-/** Formato do arquivo gerado pela ferramenta de treino. */
-interface ModeloSalvo {
-  classes: string[];
-  dim: number;
-  /** c = índice da classe, s = escala, b = vetor uint8 em base64 */
-  amostras: { c: number; s: number; b: string }[];
-}
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -30,61 +21,27 @@ const video = $<HTMLVideoElement>("camera");
 const recorte = $<HTMLCanvasElement>("recorte");
 const ctxRecorte = recorte.getContext("2d", { willReadFrequently: true })!;
 
-const K = 7;                 // vizinhos considerados
 const LIMIAR_MOSTRAR = 0.6;  // certeza para mostrar a planta
 const LIMIAR_ESCONDER = 0.4; // certeza para esconder (histerese evita "piscar")
-const SUAVIZACAO = 0.6;      // media movel entre quadros
+const SUAVIZACAO = 0.6;      // média móvel entre quadros
 
-let net: mobilenet.MobileNet;
-let matriz: tf.Tensor2D;
-let rotulos: Int32Array;
-let classes: string[];
+let motor: Motor;
+let classes: readonly string[];
 let media: number[] | null = null;
 let atual: string | null = null; // id da planta mostrada
 
 // ---------- Carregar IA + base de conhecimento ----------
 async function carregarModelo(): Promise<void> {
-  await tf.setBackend("webgl");
-  net = await mobilenet.load({ version: 2, alpha: 1.0, modelUrl: url("modelos/mobilenet/model.json") });
-  const m: ModeloSalvo = await (await fetch(url("modelos/modelo-plantas.json"))).json();
-  classes = m.classes;
+  motor = await Motor.carregar(url("modelos/"));
+  classes = motor.classes;
   const erros = validarCatalogo(classes);
   if (erros.length) throw new Error("Catálogo inconsistente: " + erros.join("; "));
-  const N = m.amostras.length, D = m.dim;
-  const dados = new Float32Array(N * D);
-  rotulos = new Int32Array(N);
-  m.amostras.forEach((a, i) => {
-    rotulos[i] = a.c;
-    const bin = atob(a.b);
-    let norma = 0;
-    for (let j = 0; j < D; j++) { const v = bin.charCodeAt(j) * a.s; dados[i * D + j] = v; norma += v * v; }
-    norma = Math.sqrt(norma) || 1;
-    for (let j = 0; j < D; j++) dados[i * D + j] /= norma;
-  });
-  matriz = tf.tensor2d(dados, [N, D]);
-  // aquecimento (a primeira inferencia e sempre mais lenta)
-  tf.tidy(() => net.infer(tf.zeros([224, 224, 3]) as tf.Tensor3D, true));
 }
 
-// ---------- Classificar um quadro da camera ----------
-function classificar(): number[] {
-  const vw = video.videoWidth, vh = video.videoHeight;
-  const lado = Math.min(vw, vh) * 0.8; // quadrado central (onde esta a mira)
-  ctxRecorte.drawImage(video, (vw - lado) / 2, (vh - lado) / 2, lado, lado, 0, 0, 224, 224);
-
-  const sims = tf.tidy(() => {
-    const emb = net.infer(recorte, true);           // [1, 1280]
-    const n = tf.div(emb, tf.norm(emb));
-    return tf.squeeze(tf.matMul(matriz, tf.transpose(n))); // similaridade de cosseno com cada amostra
-  });
-  const s = sims.dataSync(); sims.dispose();
-
-  // K vizinhos mais proximos com voto ponderado
-  const idx = Array.from(s.keys()).sort((a, b) => s[b] - s[a]).slice(0, K);
-  const votos = new Array<number>(classes.length).fill(0);
-  let soma = 0;
-  for (const i of idx) { const w = Math.exp(s[i] * 10); votos[rotulos[i]] += w; soma += w; }
-  return votos.map(v => v / soma);
+// ---------- Classificar um quadro da câmera (quadrado central, onde está a mira) ----------
+function classificar(): Promise<number[]> {
+  recortarCentro(video, video.videoWidth, video.videoHeight, ctxRecorte);
+  return motor.classificar(recorte);
 }
 
 // ---------- Interface ----------
@@ -131,7 +88,7 @@ function esconderPlanta(): void {
 let ultimo = performance.now();
 async function loop(): Promise<void> {
   if (video.readyState >= 2) {
-    const probs = classificar();
+    const probs = await classificar();
     const m = media ? media.map((v, i) => SUAVIZACAO * v + (1 - SUAVIZACAO) * probs[i]) : probs;
     media = m;
 

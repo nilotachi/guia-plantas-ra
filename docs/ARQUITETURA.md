@@ -1,7 +1,7 @@
 # Arquitetura — Guia de Plantas RA (v2)
 
 Documento de referência da reestruturação do protótipo acadêmico para um projeto contínuo.
-Status: **decidido, ainda não implementado** (dez/2026).
+Status: passos 1 e 2 (estrutura Vite/TS, catálogo, motor híbrido) implementados; demais decididos, ainda não implementados (dez/2026).
 
 ## Decisões tomadas
 
@@ -78,6 +78,19 @@ Teste mais realista: além de tirar a própria foto, tira também as fotos vizin
   - Falta repetir o teste sem a flag numa 2ª abertura, para descartar efeito de cache.
 - No app: aquecer os modelos enquanto a câmera abre.
 
+### Motor híbrido no app (02/12/2026)
+- Fotos renomeadas para `fotos/<id do catálogo>/`; treino refeito com os extratores do app (`ferramentas/treinar.ts`).
+- 2 vistas por foto: recorte da mira (80% do menor lado, igual à câmera) e o mesmo espelhado → 336 amostras, `modelo-plantas.bin` de 1,14 MB (uint8, uma escala por rede).
+- Deixa-uma-foto-de-fora (vetores já quantizados, K=7, votação balanceada):
+
+  | Features | Geral | fundo → planta |
+  |---|---|---|
+  | Só MobileNet | 94,6% | 4 de 15 |
+  | **Híbrido** | **98,8%** | **0 de 15** |
+
+- No app (PC, WebGL): ~33 ms por análise. Imagens sintéticas sem planta (parede lisa, gradiente, ruído, texto, verde liso) → `fundo` ≥ 97%.
+- Ainda não feito: Web Worker (o motor roda na página, mas só lê resultados com `await data()`); teste com plantas fora do guia (falta `fotos/outra-planta`); medir no iPhone com o modelo de plantas novo.
+
 ## Camadas
 
 ```
@@ -91,8 +104,8 @@ Câmera ──► Motor de reconhecimento ──► Máquina de estados ──�
 - kNN por similaridade de cosseno contra as amostras do `modelo.json`.
 - Votação **balanceada por classe** (peso inverso ao nº de amostras) para não favorecer a classe com mais fotos.
 - Classes: códigos do catálogo (`dracaena-trifasciata`...) + `fundo` + `outra-planta`.
-- Roda em **Web Worker**; resultados via `await data()` (nunca `dataSync`).
-- Cada modelo atrás de um **adaptador** (`Extrator`): permite trocar o leitor `tfjs-tflite` (alpha, sem manutenção) por um modelo convertido no futuro.
+- Roda em **Web Worker** (ainda não: hoje roda na página); resultados via `await data()` (nunca `dataSync`).
+- Cada modelo atrás de um **adaptador** (`Extrator`, `src/motor/extratores.ts`): trocar ou acrescentar uma rede = escrever outro extrator. O `modelo-plantas.json` grava quais extratores o geraram, e o app recusa um modelo feito com outros.
 
 ### 2. Máquina de estados
 | Estado | Condição | Tela |

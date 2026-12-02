@@ -3,114 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <title>Treinar reconhecimento de plantas</title>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
   <style>
     body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #f3f6f3; margin: 0; padding: 24px; }
     h1 { color: #1b5e20; margin-top: 0; }
-    pre { background: #fff; border-radius: 12px; padding: 16px; min-height: 200px; white-space: pre-wrap; }
+    pre { background: #fff; border-radius: 12px; padding: 16px; min-height: 200px; white-space: pre-wrap; font-size: 13px; }
     button { background: #2e7d32; color: #fff; border: 0; border-radius: 10px; padding: 10px 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
   </style>
 </head>
 <body>
   <h1>🧠 Treinar reconhecimento de plantas</h1>
-  <p>Lê as fotos de <code>fotos/planta1</code>, <code>fotos/planta2</code>, ... e <code>fotos/fundo</code>,
-     extrai as "impressões" de cada foto com a IA MobileNet e gera <code>assets/modelo-plantas.json</code>.
-     Precisa ser aberto pelo servidor local de desenvolvimento.</p>
+  <p>Lê <code>fotos/&lt;código da planta&gt;/</code> (mesmo <code>id</code> do catálogo), <code>fotos/fundo/</code>
+     e, se existir, <code>fotos/outra-planta/</code>. Passa cada foto pelas mesmas redes do app (AIY Plants + MobileNet)
+     e grava <code>public/modelos/modelo-plantas.json</code> + <code>.bin</code>.</p>
+  <p>Só funciona com <code>npm run dev</code> (abra <code>/ferramentas/treinar.html</code>).</p>
   <button id="btn">Treinar</button>
   <pre id="log"></pre>
-
-  <script>
-    const log = (m) => { document.getElementById("log").textContent += m + "\n"; };
-    const AUG = ["original", "espelhada", "zoom", "zoom-espelhada"];
-
-    async function listar(pasta) {
-      const r = await fetch(pasta);
-      if (!r.ok) return [];
-      const html = await r.text();
-      return [...html.matchAll(/href="([^"]+)"/g)].map(m => decodeURIComponent(m[1]));
-    }
-
-    function carregar(url) {
-      return new Promise((res, rej) => {
-        const img = new Image();
-        img.onload = () => res(img); img.onerror = rej; img.src = url;
-      });
-    }
-
-    // recorte quadrado central (com zoom opcional) -> canvas 224x224
-    function recorte(img, zoom, espelhar) {
-      const c = document.createElement("canvas"); c.width = c.height = 224;
-      const ctx = c.getContext("2d");
-      const lado = Math.min(img.width, img.height) / zoom;
-      if (espelhar) { ctx.translate(224, 0); ctx.scale(-1, 1); }
-      ctx.drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 224, 224);
-      return c;
-    }
-
-    function normalizar(v) {
-      let n = 0; for (const x of v) n += x * x; n = Math.sqrt(n) || 1;
-      return v.map(x => x / n);
-    }
-
-    // quantiza vetor (valores >= 0) para bytes, com escala por vetor
-    function quantizar(v) {
-      let max = 0; for (const x of v) if (x > max) max = x;
-      const bytes = new Uint8Array(v.length);
-      for (let i = 0; i < v.length; i++) bytes[i] = Math.round((Math.max(0, v[i]) / (max || 1)) * 255);
-      let bin = ""; for (const b of bytes) bin += String.fromCharCode(b);
-      return { s: +(max / 255).toPrecision(6), b: btoa(bin) };
-    }
-
-    async function treinar() {
-      log("Carregando MobileNet...");
-      const net = await mobilenet.load({ version: 2, alpha: 1.0, modelUrl: "/assets/mobilenet/model.json" });
-
-      const pastas = (await listar("/fotos/")).filter(p => p.endsWith("/")).map(p => p.replace(/\/$/, ""));
-      const classes = pastas.filter(p => /^planta\d+$/.test(p)).sort((a, b) => +a.slice(6) - +b.slice(6));
-      if (pastas.includes("fundo")) classes.push("fundo");
-      log("Classes: " + classes.join(", "));
-
-      const amostras = []; // {c, v, foto}
-      for (let ci = 0; ci < classes.length; ci++) {
-        const arquivos = (await listar(`/fotos/${classes[ci]}/`)).filter(f => /\.(jpe?g|png|webp)$/i.test(f));
-        log(`- ${classes[ci]}: ${arquivos.length} fotos`);
-        for (const arq of arquivos) {
-          const img = await carregar(`/fotos/${classes[ci]}/${encodeURIComponent(arq)}`);
-          for (const aug of AUG) {
-            const c = recorte(img, aug.startsWith("zoom") ? 1.4 : 1, aug.endsWith("espelhada"));
-            const v = tf.tidy(() => net.infer(c, true).dataSync());
-            amostras.push({ c: ci, v: normalizar(Array.from(v)), foto: arq });
-          }
-        }
-      }
-
-      // validacao "deixa uma foto de fora": classifica cada foto original usando as outras fotos
-      let acertos = 0, total = 0;
-      const confusao = classes.map(() => classes.map(() => 0));
-      for (const a of amostras.filter((_, i) => i % AUG.length === 0)) {
-        const sims = amostras.filter(b => !(b.foto === a.foto && b.c === a.c))
-          .map(b => ({ c: b.c, s: b.v.reduce((acc, x, i) => acc + x * a.v[i], 0) }))
-          .sort((x, y) => y.s - x.s).slice(0, 7);
-        const votos = classes.map(() => 0);
-        for (const s of sims) votos[s.c] += s.s;
-        const pred = votos.indexOf(Math.max(...votos));
-        confusao[a.c][pred]++; total++; if (pred === a.c) acertos++;
-      }
-      log(`\nPrecisão estimada: ${(100 * acertos / total).toFixed(1)}% (${acertos}/${total})`);
-      log("Matriz de confusão (linha = real, coluna = previsto):");
-      log("            " + classes.map(c => c.padStart(8)).join(""));
-      confusao.forEach((l, i) => log(classes[i].padEnd(12) + l.map(x => String(x).padStart(8)).join("")));
-
-      const modelo = {
-        classes, dim: amostras[0].v.length,
-        amostras: amostras.map(a => ({ c: a.c, ...quantizar(a.v) }))
-      };
-      await fetch("/save?name=modelo-plantas.json", { method: "POST", body: JSON.stringify(modelo) });
-      log(`\n✅ assets/modelo-plantas.json salvo (${amostras.length} amostras).`);
-    }
-
-    document.getElementById("btn").onclick = () => treinar().catch(e => log("ERRO: " + e.message));
-  </script>
+  <script type="module" src="./treinar.ts"></script>
 </body>
 </html>
