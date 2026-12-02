@@ -1,0 +1,63 @@
+[
+  {
+    "id": "dracaena-trifasciata",
+    "nomes": ["Espada-de-são-jorge", "Língua-de-sogra"],
+    "cientifico": "Dracaena trifasciata",
+    "sinonimos": ["Sansevieria trifasciata"],
+    "emoji": "🗡️",
+    "cor": "#2e7d32",
+    "rega": "A cada 15–20 dias",
+    "luz": "Sol ou meia-sombra",
+    "cuidados": "Deixe a terra secar totalmente entre as regas. Excesso de água apodrece a raiz.",
+    "curiosidade": "Muito resistente: aguenta pouca luz e longos períodos sem água.",
+    "toxicidade": {
+      "caes": true,
+      "gatos": true,
+      "fonte": { "titulo": "ASPCA – Snake Plant", "url": "https://www.aspca.org/pet-care/animal-poison-control/toxic-and-non-toxic-plants/snake-plant" }
+    },
+    "fontes": [],
+    "revisadoEm": "2026-12"
+  },
+  {
+    "id": "nephrolepis",
+    "nomes": ["Samambaia", "Samambaia-americana"],
+    "cientifico": "Nephrolepis spp.",
+    "sinonimos": [],
+    "emoji": "🌿",
+    "cor": "#558b2f",
+    "rega": "2–3 vezes por semana",
+    "luz": "Meia-sombra",
+    "cuidados": "Gosta de umidade: mantenha a terra úmida (não encharcada) e borrife as folhas em dias secos.",
+    "curiosidade": "As samambaias existem há mais de 300 milhões de anos, antes dos dinossauros.",
+    "toxicidade": {
+      "caes": false,
+      "gatos": false,
+      "fonte": { "titulo": "ASPCA – Boston Fern", "url": "https://www.aspca.org/node/4659" },
+      "observacao": "A ASPCA avalia a Nephrolepis exaltata (samambaia-americana), a mais comum em vasos."
+    },
+    "fontes": [],
+    "revisadoEm": "2026-12"
+  },
+  {
+    "id": "anthurium-andraeanum",
+    "nomes": ["Antúrio"],
+    "cientifico": "Anthurium andraeanum",
+    "sinonimos": [],
+    "emoji": "❤️",
+    "cor": "#c62828",
+    "rega": "2 vezes por semana",
+    "luz": "Claridade sem sol direto",
+    "cuidados": "Regue quando a superfície da terra secar. Sol direto queima as folhas.",
+    "curiosidade": "A parte vermelha não é a flor: é uma folha modificada (bráctea). As flores ficam no pendão.",
+    "toxicidade": {
+      "caes": true,
+      "gatos": true,
+      "fonte": { "titulo": "ASPCA – Flamingo Flower", "url": "https://www.aspca.org/pet-care/aspca-poison-control/toxic-and-non-toxic-plants/flamingo-flower" },
+      "observacao": "A ASPCA lista o antúrio como Anthurium scherzeranum; o A. andraeanum tem os mesmos cristais de oxalato de cálcio (Queensland Poisons Information Centre)."
+    },
+    "fontes": [
+      { "titulo": "Queensland Poisons Information Centre – Flamingo flower", "url": "https://www.poisonsinfo.health.qld.gov.au/plants-and-mushrooms/flamingo-flower-anthurium-andraeanum" }
+    ],
+    "revisadoEm": "2026-12"
+  }
+]

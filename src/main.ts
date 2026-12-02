@@ -9,7 +9,7 @@ import "./estilo.css";
 import * as tf from "@tensorflow/tfjs-core";
 import "@tensorflow/tfjs-backend-webgl";
 import * as mobilenet from "@tensorflow-models/mobilenet";
-import { PLANTAS } from "./plantas";
+import { CATALOGO, buscarPlanta, ehClasseEspecial, textoPets, validarCatalogo, type Planta } from "./catalogo";
 
 /** Formato do arquivo gerado pela ferramenta de treino. */
 interface ModeloSalvo {
@@ -40,7 +40,7 @@ let matriz: tf.Tensor2D;
 let rotulos: Int32Array;
 let classes: string[];
 let media: number[] | null = null;
-let atual = -1;
+let atual: string | null = null; // id da planta mostrada
 
 // ---------- Carregar IA + base de conhecimento ----------
 async function carregarModelo(): Promise<void> {
@@ -48,6 +48,8 @@ async function carregarModelo(): Promise<void> {
   net = await mobilenet.load({ version: 2, alpha: 1.0, modelUrl: url("modelos/mobilenet/model.json") });
   const m: ModeloSalvo = await (await fetch(url("modelos/modelo-plantas.json"))).json();
   classes = m.classes;
+  const erros = validarCatalogo(classes);
+  if (erros.length) throw new Error("Catálogo inconsistente: " + erros.join("; "));
   const N = m.amostras.length, D = m.dim;
   const dados = new Float32Array(N * D);
   rotulos = new Int32Array(N);
@@ -86,23 +88,23 @@ function classificar(): number[] {
 }
 
 // ---------- Interface ----------
-function mostrarPlanta(i: number, certeza: number): void {
-  const p = PLANTAS[i];
-  if (!p) return;
-  if (atual !== i) {
-    atual = i;
-    $("c-nome").textContent = p.nome;
+function mostrarPlanta(p: Planta, certeza: number): void {
+  if (atual !== p.id) {
+    atual = p.id;
+    const nome = p.nomes[0];
+    $("c-nome").textContent = nome;
     $("c-cientifico").textContent = p.cientifico;
     $("c-rega").textContent = p.rega;
     $("c-luz").textContent = p.luz;
+    const pets = textoPets(p.toxicidade);
     const chip = $("c-pets");
-    chip.textContent = (p.pets.toxica ? "⚠️ " : "✅ ") + p.pets.texto;
-    chip.className = "chip " + (p.pets.toxica ? "chip-alerta" : "chip-ok");
+    chip.textContent = (pets.toxica ? "⚠️ " : "✅ ") + pets.texto;
+    chip.className = "chip " + (pets.toxica ? "chip-alerta" : "chip-ok");
     $("c-cuidados").textContent = "🪴 " + p.cuidados;
     $("c-curiosidade").textContent = p.curiosidade;
-    $("cartao").style.setProperty("--cor", p.cor || "#2e7d32");
-    $("etiqueta-emoji").textContent = p.emoji || "🌱";
-    $("etiqueta-nome").textContent = p.nome;
+    $("cartao").style.setProperty("--cor", p.cor);
+    $("etiqueta-emoji").textContent = p.emoji;
+    $("etiqueta-nome").textContent = nome;
     // reinicia animacoes de entrada
     for (const el of [$("cartao"), $("etiqueta")]) {
       el.classList.add("hidden"); void el.offsetWidth; el.classList.remove("hidden");
@@ -117,8 +119,8 @@ function mostrarPlanta(i: number, certeza: number): void {
 }
 
 function esconderPlanta(): void {
-  if (atual === -1) return;
-  atual = -1;
+  if (atual === null) return;
+  atual = null;
   $("cartao").classList.add("hidden");
   $("etiqueta").classList.add("hidden");
   $("mira").classList.remove("travada");
@@ -135,16 +137,15 @@ async function loop(): Promise<void> {
 
     let melhor = 0;
     for (let i = 1; i < m.length; i++) if (m[i] > m[melhor]) melhor = i;
-    const ehPlanta = classes[melhor] !== "fundo";
-    const indicePlanta = ehPlanta ? parseInt(classes[melhor].replace("planta", ""), 10) - 1 : -1;
+    const melhorPlanta = ehClasseEspecial(classes[melhor]) ? undefined : buscarPlanta(classes[melhor]);
 
-    if (atual !== -1) {
-      const classeAtual = classes.indexOf("planta" + (atual + 1));
-      if (m[classeAtual] < LIMIAR_ESCONDER) esconderPlanta();
-      else if (ehPlanta && indicePlanta !== atual && m[melhor] >= LIMIAR_MOSTRAR) mostrarPlanta(indicePlanta, m[melhor]);
-      else mostrarPlanta(atual, m[classeAtual]);
-    } else if (ehPlanta && m[melhor] >= LIMIAR_MOSTRAR) {
-      mostrarPlanta(indicePlanta, m[melhor]);
+    if (atual !== null) {
+      const certezaAtual = m[classes.indexOf(atual)];
+      if (certezaAtual < LIMIAR_ESCONDER) esconderPlanta();
+      else if (melhorPlanta && melhorPlanta.id !== atual && m[melhor] >= LIMIAR_MOSTRAR) mostrarPlanta(melhorPlanta, m[melhor]);
+      else mostrarPlanta(buscarPlanta(atual)!, certezaAtual);
+    } else if (melhorPlanta && m[melhor] >= LIMIAR_MOSTRAR) {
+      mostrarPlanta(melhorPlanta, m[melhor]);
     }
 
     const agora = performance.now();
@@ -159,7 +160,7 @@ async function loop(): Promise<void> {
 async function iniciar(): Promise<void> {
   try {
     await carregarModelo();
-    $("status-inicial").textContent = PLANTAS.length + " plantas no guia";
+    $("status-inicial").textContent = CATALOGO.length + " plantas no guia";
     $<HTMLButtonElement>("btn-iniciar").disabled = false;
   } catch (e) {
     console.error(e);

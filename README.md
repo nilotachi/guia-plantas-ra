@@ -38,7 +38,8 @@ Requer Node.js 20+. Na primeira vez: `npm install`.
 ```
 index.html                    página do app (carrega src/main.ts)
 src/main.ts                   câmera + IA + interface
-src/plantas.ts                dados das plantas (planta1, planta2, planta3...)
+src/catalogo/plantas.json     catálogo: um registro por espécie (id fixo = classe do modelo)
+src/catalogo/tipos.ts         formato de cada registro (conferido no build)
 src/estilo.css                visual (HUD, mira, cartão)
 public/modelos/mobilenet/     rede neural MobileNet V2 (hospedada junto)
 public/modelos/modelo-plantas.json  "memória" das plantas (gerado pelo treino)
