@@ -1,0 +1,25 @@
+{
+  "name": "guia-plantas-ra",
+  "private": true,
+  "version": "2.0.0-dev",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:celular": "vite --host --mode celular",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "verificar": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tensorflow-models/mobilenet": "2.1.1",
+    "@tensorflow/tfjs-backend-webgl": "4.22.0",
+    "@tensorflow/tfjs-converter": "4.22.0",
+    "@tensorflow/tfjs-core": "4.22.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-basic-ssl": "2.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  }
+}

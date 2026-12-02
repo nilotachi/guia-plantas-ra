@@ -1,6 +1,20 @@
 // Dados das plantas do guia.
-// A ordem precisa bater com as pastas de fotos: planta1, planta2, planta3...
-window.PLANTAS = [
+// A ordem precisa bater com as classes do modelo: planta1, planta2, planta3...
+// (No passo 2 isto vira o catálogo catalogo/plantas.json, com códigos fixos.)
+
+export interface Planta {
+  nome: string;
+  cientifico: string;
+  emoji: string;
+  cor: string;
+  rega: string;
+  luz: string;
+  pets: { toxica: boolean; texto: string };
+  cuidados: string;
+  curiosidade: string;
+}
+
+export const PLANTAS: Planta[] = [
   {
     // planta1
     nome: "Espada-de-São-Jorge",
