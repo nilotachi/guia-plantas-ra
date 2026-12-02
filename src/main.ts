@@ -1,14 +1,13 @@
 // =====================================================================
 //  Guia de Plantas RA - reconhecimento de plantas com IA no navegador
 //  Câmera ao vivo + motor híbrido (AIY Plants + MobileNet, TensorFlow.js)
-//  + vizinhos mais próximos com votação balanceada (src/motor)
-//
-//  A máquina de estados e o novo cartão vêm no próximo passo.
+//  + máquina de estados (src/estados.ts) + cartão da planta
 // =====================================================================
 import "./estilo.css";
 import * as tf from "@tensorflow/tfjs-core";
 import { Motor, recortarCentro } from "./motor";
-import { CATALOGO, buscarPlanta, ehClasseEspecial, textoPets, validarCatalogo, type Planta } from "./catalogo";
+import { CATALOGO, buscarPlanta, textoPets, validarCatalogo, type Planta } from "./catalogo";
+import { MaquinaDeEstados, interpretar, type Estado } from "./estados";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -20,130 +19,270 @@ const url = (caminho: string) => import.meta.env.BASE_URL + caminho;
 const video = $<HTMLVideoElement>("camera");
 const recorte = $<HTMLCanvasElement>("recorte");
 const ctxRecorte = recorte.getContext("2d", { willReadFrequently: true })!;
+const congelado = $<HTMLCanvasElement>("congelado");
 
-const LIMIAR_MOSTRAR = 0.6;  // certeza para mostrar a planta
-const LIMIAR_ESCONDER = 0.4; // certeza para esconder (histerese evita "piscar")
-const SUAVIZACAO = 0.6;      // média móvel entre quadros
+const SUAVIZACAO = 0.6; // média móvel entre quadros
+const INTERVALO_MS = 120; // pausa entre análises (bateria)
 
-let motor: Motor;
-let classes: readonly string[];
+const maquina = new MaquinaDeEstados();
+let motor: Motor | null = null;
 let media: number[] | null = null;
-let atual: string | null = null; // id da planta mostrada
+let erroIa: string | null = null;
 
-// ---------- Carregar IA + base de conhecimento ----------
-async function carregarModelo(): Promise<void> {
-  motor = await Motor.carregar(url("modelos/"));
-  classes = motor.classes;
-  const erros = validarCatalogo(classes);
-  if (erros.length) throw new Error("Catálogo inconsistente: " + erros.join("; "));
+// =====================================================================
+//  Carregamento
+// =====================================================================
+function mostrarProgresso(f: number): void {
+  const pct = Math.round(f * 100);
+  $("progresso-inicial-barra").style.width = pct + "%";
+  const texto = f < 0.88 ? `Carregando a IA… ${pct}%` : "Preparando a IA…";
+  $("status-inicial").textContent = texto;
+  if (maquina.estado.fase === "carregando") $("dica-titulo").textContent = texto;
 }
 
-// ---------- Classificar um quadro da câmera (quadrado central, onde está a mira) ----------
-function classificar(): Promise<number[]> {
-  recortarCentro(video, video.videoWidth, video.videoHeight, ctxRecorte);
-  return motor.classificar(recorte);
-}
-
-// ---------- Interface ----------
-function mostrarPlanta(p: Planta, certeza: number): void {
-  if (atual !== p.id) {
-    atual = p.id;
-    const nome = p.nomes[0];
-    $("c-nome").textContent = nome;
-    $("c-cientifico").textContent = p.cientifico;
-    $("c-rega").textContent = p.rega;
-    $("c-luz").textContent = p.luz;
-    const pets = textoPets(p.toxicidade);
-    const chip = $("c-pets");
-    chip.textContent = (pets.toxica ? "⚠️ " : "✅ ") + pets.texto;
-    chip.className = "chip " + (pets.toxica ? "chip-alerta" : "chip-ok");
-    $("c-cuidados").textContent = "🪴 " + p.cuidados;
-    $("c-curiosidade").textContent = p.curiosidade;
-    $("cartao").style.setProperty("--cor", p.cor);
-    $("etiqueta-emoji").textContent = p.emoji;
-    $("etiqueta-nome").textContent = nome;
-    // reinicia animacoes de entrada
-    for (const el of [$("cartao"), $("etiqueta")]) {
-      el.classList.add("hidden"); void el.offsetWidth; el.classList.remove("hidden");
-    }
-    $("mira").classList.add("travada");
-    $("dica").classList.add("hidden");
-    navigator.vibrate?.(40);
-  }
-  const pct = Math.round(certeza * 100);
-  $("c-barra").style.width = pct + "%";
-  $("c-pct").textContent = pct + "%";
-}
-
-function esconderPlanta(): void {
-  if (atual === null) return;
-  atual = null;
-  $("cartao").classList.add("hidden");
-  $("etiqueta").classList.add("hidden");
-  $("mira").classList.remove("travada");
-  $("dica").classList.remove("hidden");
-}
-
-// ---------- Loop de reconhecimento ----------
-let ultimo = performance.now();
-async function loop(): Promise<void> {
-  if (video.readyState >= 2) {
-    const probs = await classificar();
-    const m = media ? media.map((v, i) => SUAVIZACAO * v + (1 - SUAVIZACAO) * probs[i]) : probs;
-    media = m;
-
-    let melhor = 0;
-    for (let i = 1; i < m.length; i++) if (m[i] > m[melhor]) melhor = i;
-    const melhorPlanta = ehClasseEspecial(classes[melhor]) ? undefined : buscarPlanta(classes[melhor]);
-
-    if (atual !== null) {
-      const certezaAtual = m[classes.indexOf(atual)];
-      if (certezaAtual < LIMIAR_ESCONDER) esconderPlanta();
-      else if (melhorPlanta && melhorPlanta.id !== atual && m[melhor] >= LIMIAR_MOSTRAR) mostrarPlanta(melhorPlanta, m[melhor]);
-      else mostrarPlanta(buscarPlanta(atual)!, certezaAtual);
-    } else if (melhorPlanta && m[melhor] >= LIMIAR_MOSTRAR) {
-      mostrarPlanta(melhorPlanta, m[melhor]);
-    }
-
-    const agora = performance.now();
-    $("fps").textContent = Math.round(1000 / (agora - ultimo)) + " análises/s";
-    ultimo = agora;
-  }
-  await tf.nextFrame();
-  setTimeout(loop, 120);
-}
-
-// ---------- Inicializacao ----------
-async function iniciar(): Promise<void> {
+async function carregarIa(): Promise<void> {
   try {
-    await carregarModelo();
+    const m = await Motor.carregar(url("modelos/"), mostrarProgresso);
+    const erros = validarCatalogo(m.classes);
+    if (erros.length) throw new Error("Catálogo inconsistente: " + erros.join("; "));
+    motor = m;
+    $("progresso-inicial").classList.add("hidden");
     $("status-inicial").textContent = CATALOGO.length + " plantas no guia";
-    $<HTMLButtonElement>("btn-iniciar").disabled = false;
+    maquina.pronto();
+    desenhar();
   } catch (e) {
     console.error(e);
-    $("status-inicial").textContent = "Erro ao carregar a IA: " + (e instanceof Error ? e.message : String(e));
+    erroIa = "Erro ao carregar a IA: " + (e instanceof Error ? e.message : String(e));
+    $("status-inicial").textContent = erroIa;
+    desenhar();
   }
-
-  $("btn-iniciar").addEventListener("click", async () => {
-    const btn = $<HTMLButtonElement>("btn-iniciar");
-    btn.disabled = true;
-    $("status-inicial").textContent = "Abrindo câmera...";
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      });
-      video.srcObject = stream;
-      await video.play();
-      $("tela-inicial").classList.add("hidden");
-      $("hud").classList.remove("hidden");
-      void loop();
-    } catch (e) {
-      console.error(e);
-      $("status-inicial").textContent = "Não foi possível abrir a câmera. Permita o acesso nas configurações do Safari.";
-      btn.disabled = false;
-    }
-  });
 }
 
-void iniciar();
+// =====================================================================
+//  Tela: desenha o estado atual
+// =====================================================================
+let plantaDoCartao: string | null = null;
+
+function preencherCartao(p: Planta): void {
+  const nome = p.nomes[0];
+  $("c-emoji").textContent = p.emoji;
+  $("c-nome").textContent = nome;
+  $("c-cientifico").textContent = p.cientifico;
+  $("c-rega").textContent = p.rega;
+  $("c-luz").textContent = p.luz;
+  const pets = textoPets(p.toxicidade);
+  const chip = $("c-pets");
+  chip.textContent = (pets.toxica ? "⚠️ " : "✅ ") + pets.texto;
+  chip.className = "chip " + (pets.toxica ? "chip-alerta" : "chip-ok");
+  $("c-cuidados").textContent = "🪴 " + p.cuidados;
+  $("c-curiosidade").textContent = p.curiosidade;
+
+  const outros = [
+    p.nomes.length > 1 ? "Também chamada de " + p.nomes.slice(1).join(", ") + "." : "",
+    p.sinonimos.length ? "Nome científico antigo: " + p.sinonimos.join(", ") + "." : "",
+  ].filter(Boolean).join(" ");
+  $("c-outros-nomes").textContent = outros;
+  $("c-outros-nomes").classList.toggle("hidden", !outros);
+  $("c-pets-obs").textContent = p.toxicidade.observacao ?? "";
+  $("c-pets-obs").classList.toggle("hidden", !p.toxicidade.observacao);
+
+  const fontes = [p.toxicidade.fonte, ...p.fontes];
+  $("c-fontes").replaceChildren(...fontes.map((f) => {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = f.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = f.titulo;
+    li.append(a);
+    return li;
+  }));
+
+  $("cartao").style.setProperty("--cor", p.cor);
+  $("barra-planta").style.setProperty("--cor", p.cor);
+  $("etiqueta-emoji").textContent = p.emoji;
+  $("etiqueta-nome").textContent = nome;
+  $("bp-emoji").textContent = p.emoji;
+  $("bp-nome").textContent = nome;
+}
+
+/** Reinicia a animação de entrada de um elemento que acabou de aparecer. */
+function animarEntrada(el: HTMLElement): void {
+  el.classList.add("hidden"); void el.offsetWidth; el.classList.remove("hidden");
+}
+
+/** Copia o quadro atual da câmera (com o mesmo enquadramento "cover" do vídeo). */
+function congelarCamera(): void {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+  congelado.width = W; congelado.height = H;
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (vw && vh) {
+    const esc = Math.max(W / vw, H / vh);
+    const w = W / esc, h = H / esc;
+    congelado.getContext("2d")!.drawImage(video, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, W, H);
+  }
+}
+
+const DICAS: Record<string, [string, string]> = {
+  procurando: ["Aponte para uma planta", "Deixe a planta dentro da mira"],
+  "nao-reconhecida": ["Planta não reconhecida", "Ela ainda não está no guia, ou tente outro ângulo"],
+};
+
+let faseAnterior: Estado["fase"] | null = null;
+
+function desenhar(): void {
+  const e = maquina.estado;
+  const hud = $("hud");
+  hud.dataset.fase = e.fase;
+  hud.dataset.busca = e.busca;
+
+  const cartaoAberto = e.fase === "reconhecida";
+  const minimizado = e.fase === "cartao-minimizado";
+  const planta = e.planta ? buscarPlanta(e.planta) : undefined;
+
+  if (planta && plantaDoCartao !== planta.id) { preencherCartao(planta); plantaDoCartao = planta.id; }
+
+  // câmera congelada e escurecida só com o cartão aberto
+  if (cartaoAberto && faseAnterior !== "reconhecida") {
+    congelarCamera();
+    animarEntrada($("cartao"));
+    animarEntrada($("etiqueta"));
+    navigator.vibrate?.(40);
+  }
+  if (!cartaoAberto && faseAnterior === "reconhecida") media = null; // não reaproveitar quadros antigos
+  congelado.classList.toggle("hidden", !cartaoAberto);
+  $("escurecer").classList.toggle("hidden", !cartaoAberto);
+  $("cartao").classList.toggle("hidden", !cartaoAberto);
+  $("etiqueta").classList.toggle("hidden", !cartaoAberto);
+  $("mira").classList.toggle("travada", cartaoAberto);
+  if (minimizado && faseAnterior !== "cartao-minimizado") animarEntrada($("barra-planta"));
+  $("barra-planta").classList.toggle("hidden", !minimizado);
+
+  if (cartaoAberto) {
+    const pct = Math.round(e.certeza * 100);
+    $("c-barra").style.width = pct + "%";
+    $("c-pct").textContent = pct + "%";
+  }
+
+  // dica abaixo da mira
+  const dica = $("dica");
+  dica.classList.toggle("hidden", cartaoAberto);
+  if (erroIa) {
+    $("dica-titulo").textContent = "A IA não carregou";
+    $("dica-sub").textContent = erroIa;
+  } else if (e.fase !== "carregando") {
+    const [titulo, sub] = DICAS[minimizado ? e.busca : e.fase] ?? DICAS.procurando;
+    $("dica-titulo").textContent = titulo;
+    $("dica-sub").textContent = sub;
+  } else {
+    $("dica-sub").textContent = "A câmera já funciona; o reconhecimento começa em instantes";
+  }
+  $("topo-texto").textContent = e.fase === "carregando" ? "Carregando IA" : cartaoAberto ? "Câmera pausada" : "IA ativa";
+  $("fps").classList.toggle("hidden", cartaoAberto || e.fase === "carregando");
+  faseAnterior = e.fase;
+}
+
+// =====================================================================
+//  Cartão: botões e gesto de arrastar para baixo
+// =====================================================================
+function ligarCartao(): void {
+  $("c-minimizar").addEventListener("click", () => { maquina.minimizar(); desenhar(); });
+  $("c-fechar").addEventListener("click", () => { maquina.fechar(); desenhar(); });
+  $("bp-abrir").addEventListener("click", () => { maquina.expandir(); desenhar(); });
+  $("bp-fechar").addEventListener("click", () => { maquina.fechar(); desenhar(); });
+  $("escurecer").addEventListener("click", () => { maquina.minimizar(); desenhar(); });
+
+  // arrastar o topo do cartão para baixo = minimizar
+  const cartao = $("cartao");
+  let inicioY: number | null = null, dy = 0;
+  const alvo = (t: EventTarget | null) => t instanceof Element && !t.closest("button") && !!t.closest("#c-puxador, #c-topo");
+  cartao.addEventListener("pointerdown", (ev) => {
+    if (!alvo(ev.target)) return;
+    inicioY = ev.clientY; dy = 0;
+    cartao.setPointerCapture(ev.pointerId);
+    cartao.classList.add("arrastando");
+  });
+  cartao.addEventListener("pointermove", (ev) => {
+    if (inicioY === null) return;
+    dy = Math.max(0, ev.clientY - inicioY);
+    cartao.style.transform = `translateY(${dy}px)`;
+  });
+  const soltar = () => {
+    if (inicioY === null) return;
+    inicioY = null;
+    cartao.classList.remove("arrastando");
+    cartao.style.transform = "";
+    if (dy > 70) { maquina.minimizar(); desenhar(); }
+  };
+  cartao.addEventListener("pointerup", soltar);
+  cartao.addEventListener("pointercancel", soltar);
+}
+
+// =====================================================================
+//  Loop de reconhecimento
+// =====================================================================
+let ultimo = performance.now();
+
+async function analisarQuadro(m: Motor): Promise<void> {
+  recortarCentro(video, video.videoWidth, video.videoHeight, ctxRecorte);
+  const probs = await m.classificar(recorte);
+  media = media ? media.map((v, i) => SUAVIZACAO * v + (1 - SUAVIZACAO) * probs[i]) : probs;
+  if (maquina.quadro(interpretar(media, m.classes))) desenhar();
+
+  const agora = performance.now();
+  $("fps").textContent = Math.round(1000 / (agora - ultimo)) + " análises/s";
+  ultimo = agora;
+}
+
+async function loop(): Promise<void> {
+  // com o cartão aberto a câmera está congelada: não analisa (economiza bateria)
+  if (motor && video.readyState >= 2 && maquina.estado.fase !== "reconhecida") {
+    try { await analisarQuadro(motor); } catch (e) { console.error(e); }
+  } else {
+    ultimo = performance.now();
+  }
+  await tf.nextFrame();
+  setTimeout(loop, INTERVALO_MS);
+}
+
+// =====================================================================
+//  Câmera
+// =====================================================================
+async function abrirCamera(): Promise<void> {
+  const btn = $<HTMLButtonElement>("btn-iniciar");
+  btn.disabled = true;
+  const statusAntes = $("status-inicial").textContent;
+  $("status-inicial").textContent = "Abrindo câmera…";
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    });
+    video.srcObject = stream;
+    await video.play();
+    $("tela-inicial").classList.add("hidden");
+    $("hud").classList.remove("hidden");
+    desenhar();
+    void loop();
+  } catch (e) {
+    console.error(e);
+    $("status-inicial").textContent = "Não foi possível abrir a câmera. Permita o acesso nas configurações do navegador.";
+    if (motor) $("status-inicial").textContent += " (" + statusAntes + ")";
+    btn.disabled = false;
+  }
+}
+
+// =====================================================================
+//  Funciona sem internet (PWA): só no build publicado
+// =====================================================================
+function registrarOffline(): void {
+  if (!import.meta.env.PROD || !("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.register(url("sw.js")).catch((e) => console.warn("Service Worker:", e));
+  navigator.serviceWorker.ready.then(() => $("status-offline").classList.remove("hidden")).catch(() => {});
+}
+
+// =====================================================================
+//  Inicialização: IA e câmera em paralelo
+// =====================================================================
+ligarCartao();
+$("btn-iniciar").addEventListener("click", () => void abrirCamera());
+registrarOffline();
+void carregarIa();

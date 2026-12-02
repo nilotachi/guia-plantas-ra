@@ -16,6 +16,9 @@
   <p>Lê <code>fotos/&lt;código da planta&gt;/</code> (mesmo <code>id</code> do catálogo), <code>fotos/fundo/</code>
      e, se existir, <code>fotos/outra-planta/</code>. Passa cada foto pelas mesmas redes do app (AIY Plants + MobileNet)
      e grava <code>public/modelos/modelo-plantas.json</code> + <code>.bin</code>.</p>
+  <p>O relatório mostra o banco de fotos (sessões, quase-cópias) e dois testes: <b>por foto</b> (otimista) e
+     <b>por sessão</b> (realista: tira do treino todas as fotos do mesmo momento). Para o teste por sessão funcionar,
+     mantenha a data no nome do arquivo (ex.: <code>WhatsApp Image 2026-12-02 at 18.53.19.jpeg</code>, <code>IMG_20261202_185319.jpg</code>).</p>
   <p>Só funciona com <code>npm run dev</code> (abra <code>/ferramentas/treinar.html</code>).</p>
   <button id="btn">Treinar</button>
   <pre id="log"></pre>

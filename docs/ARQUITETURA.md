@@ -1,7 +1,7 @@
 # Arquitetura — Guia de Plantas RA (v2)
 
 Documento de referência da reestruturação do protótipo acadêmico para um projeto contínuo.
-Status: passos 1 e 2 (estrutura Vite/TS, catálogo, motor híbrido) implementados; demais decididos, ainda não implementados (dez/2026).
+Status: passos 1 a 5 implementados (dez/2026). Pendentes: Web Worker, "Parece com…", página de licenças de terceiros.
 
 ## Decisões tomadas
 
@@ -91,6 +91,30 @@ Teste mais realista: além de tirar a própria foto, tira também as fotos vizin
 - No app (PC, WebGL): ~33 ms por análise. Imagens sintéticas sem planta (parede lisa, gradiente, ruído, texto, verde liso) → `fundo` ≥ 97%.
 - Ainda não feito: Web Worker (o motor roda na página, mas só lê resultados com `await data()`); teste com plantas fora do guia (falta `fotos/outra-planta`); medir no iPhone com o modelo de plantas novo.
 
+### Classe outra-planta e fotos noturnas (02/12/2026)
+- Fotos novas: 52 em `outra-planta` (uma única sessão, à noite) e ~15 noturnas de cada planta do guia → 260 fotos.
+- Teste por foto: 97,7%. Teste **por sessão** (tira todas as fotos do mesmo momento): 59,6%.
+
+  | Classe | Cartão certo | Sem cartão | Cartão errado |
+  |---|---|---|---|
+  | Espada | 74% | 18% | 8% |
+  | Samambaia | 78% | 22% | 0% |
+  | Antúrio | 82% | 18% | 0% |
+  | fundo | — | 100% | 0% |
+  | outra-planta | — | 12% | **88%** |
+
+- Leitura:
+  - a iluminação pesa mais que a espécie: sem a sessão noturna no treino, o Antúrio à noite vira `outra-planta`;
+  - `outra-planta` e `fundo` têm **uma sessão cada**, então o teste não tem referência delas, e plantas
+    desconhecidas viram Antúrio (classe com muitas folhagens verdes variadas);
+  - um limite de semelhança não compensa: cortar o cartão errado de 48% para 30% derruba o reconhecimento
+    das plantas do guia de 81% para 68%.
+- **Limitação dos dados, não da tecnologia**: precisa de mais sessões (lugares, dias, luz) em `outra-planta`
+  e `fundo`. A ferramenta de treino agora mede isso (teste por sessão) e avisa classes com menos de 3 sessões.
+- Enquadramento: o vídeo 9:16 do iPhone em pé é um corte do sensor 4:3, então a mira vê ~60% da largura
+  da cena, e o treino usa 80% da largura da foto. Recortando as fotos a 60%, o acerto quase não muda
+  (fotos de treino: 1 erro em 63). Repetir quando houver fotos de outras sessões.
+
 ## Camadas
 
 ```
@@ -118,6 +142,18 @@ Câmera ──► Motor de reconhecimento ──► Máquina de estados ──�
 
 Transições com histerese (N quadros seguidos) para evitar piscar.
 
+Implementado em `src/estados.ts` (sem dependência de tela; a ferramenta de treino usa a mesma regra `interpretar`):
+- leitura por quadro (média suavizada): planta do guia se a maior classe for do catálogo com ≥ 60%;
+  "nada" se `fundo` ≥ 50%; senão "desconhecida" (outra-planta ou dúvida);
+- quadros seguidos exigidos: 3 para reconhecer, 4 para "não reconhecida", 3 para voltar a procurar;
+- com o cartão aberto a câmera fica congelada e **não analisa** (economiza bateria);
+- "abaixar" = arrastar o cartão para baixo; tem o mesmo efeito de minimizar;
+- minimizado: a mesma planta não reabre o cartão, outra planta do guia abre; a dica continua mostrando
+  procurando/não reconhecida;
+- fechar: a mesma planta só reabre depois que a câmera sai dela (3 quadros de outra leitura);
+- "Parece com…" (espécie do AIY): **não feito**. O AIY não conhece as plantas comuns no Brasil, e o arquivo
+  com os nomes das 2.101 espécies não está no projeto.
+
 ### 3. Catálogo
 `catalogo/plantas.json`, um registro por espécie, chave = código usado no modelo:
 ```json
@@ -134,13 +170,32 @@ Transições com histerese (N quadros seguidos) para evitar piscar.
 Textos escritos por nós; fontes registradas (toxicidade é informação sensível).
 
 ### 4. Ferramenta de treino (navegador)
-- Seleciona a pasta de fotos (subpasta = código da planta).
-- Usa os mesmos extratores do app; gera `modelo.json` (com versão, extratores usados e lista de classes) para download.
-- Relatório: acerto por classe, matriz de confusão, aviso de desbalanceamento e de fotos quase duplicadas.
+- Lê `fotos/<código>/` pelo servidor de desenvolvimento (`npm run dev`, plugin em `vite.config.ts`) e grava
+  direto em `public/modelos/` (em vez de selecionar pasta e baixar arquivo).
+- Usa os mesmos extratores do app; o `modelo-plantas.json` grava versão, extratores e classes.
+- Relatório:
+  - banco de fotos: quantidade, sessões, quase-cópias (semelhança ≥ 0,90) e a mesma foto em duas pastas (≥ 0,95);
+  - avisos: classe com menos de 1/3 das fotos da maior, menos de 3 sessões, mais da metade com quase-cópia;
+  - **teste por foto** e **teste por sessão**, cada um com matriz de confusão e "o que o usuário veria"
+    (cartão certo / sem cartão / cartão errado), com a mesma regra do app.
+- Sessão: data e hora no nome do arquivo (WhatsApp, `IMG_`/`PXL_`); fotos com menos de 10 min entre si ficam juntas.
+  Foto sem data (baixada) = uma sessão.
+- Referência: mesmo fotos seguidas da mesma sessão ficam abaixo de 0,92 de semelhança (p99), por isso a "sessão"
+  mede melhor a repetição do que um limite de semelhança.
 
 ### Carregamento / offline
-- Câmera e modelos carregam em paralelo, com progresso real.
-- PWA com Service Worker: cache dos modelos e bibliotecas → abre rápido e funciona sem internet.
+- Câmera e modelos carregam em paralelo, com progresso real: o botão da câmera funciona antes da IA terminar
+  (a tela mostra "Carregando a IA… N%"). Progresso = download de cada rede (`onProgress` do TF.js), proporcional
+  ao tamanho (MobileNet 14 MB, AIY 4,9 MB), e 12% finais para o aquecimento.
+- PWA sem dependência nova: o plugin `pwa()` do `vite.config.ts` gera `dist/sw.js` a partir de
+  `src/pwa/service-worker.js`, com a lista de todos os arquivos (build + `public/`, ~22 MB) e uma versão = hash
+  do conteúdo.
+  - Instalação: baixa tudo; depois responde do cache (`ignoreVary`, porque scripts de módulo pedem com `Origin`).
+  - Versão nova (código ou modelo retreinado) → `sw.js` diferente → baixa a nova lista e apaga a antiga.
+  - Só no build (`npm run build` / `preview` / GitHub Pages); no `npm run dev` não há Service Worker.
+  - Testado (PC, 02/12/2026): com o servidor desligado, o app e a IA carregaram do cache em ~1,2 s.
+  - Falta medir no iPhone (o Safari pode apagar o cache de sites pouco usados; instalado na tela de início é mais estável).
+- `manifest.webmanifest` + ícones próprios (folha na mira, `public/icones/`).
 - Bibliotecas empacotadas pelo Vite (sem CDN).
 
 ## Fotos necessárias (meta, aos poucos)
@@ -151,6 +206,8 @@ Textos escritos por nós; fontes registradas (toxicidade é informação sensív
 ## Ordem de implementação
 1. Medir AIY + MobileNet no iPhone.
 2. Estrutura Vite/TS, catálogo, motor híbrido.
-3. Máquina de estados + novo cartão.
-4. Ferramenta de treino + relatório; retreino.
-5. PWA/offline.
+3. Máquina de estados + novo cartão. ✓
+4. Ferramenta de treino + relatório; retreino. ✓
+5. PWA/offline. ✓
+6. Próximos: mais sessões de fotos (`outra-planta`, `fundo`, noite); medir no iPhone; Web Worker; página
+   "Licenças de terceiros".

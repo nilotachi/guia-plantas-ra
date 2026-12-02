@@ -3,29 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1b5e20" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Plantas RA" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icones/icone.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icones/apple-touch-icon.png" />
   <title>Guia de Plantas RA</title>
 </head>
 <body>
 
-  <!-- Camera ao vivo (fundo da RA) -->
+  <!-- Câmera ao vivo (fundo da RA) e quadro congelado enquanto o cartão está aberto -->
   <video id="camera" playsinline muted autoplay></video>
+  <canvas id="congelado" class="hidden"></canvas>
+  <div id="escurecer" class="hidden"></div>
 
-  <!-- Tela inicial -->
+  <!-- Tela inicial: a IA carrega enquanto o usuário lê; a câmera pode abrir antes de terminar -->
   <div id="tela-inicial" class="overlay">
     <div class="inicio-card">
-      <div class="logo">🌿</div>
+      <img class="logo" src="./icones/icone.svg" alt="" width="88" height="88" />
       <h1>Guia de Plantas RA</h1>
       <p>Aponte a câmera para uma planta. A inteligência artificial reconhece a espécie e mostra como cuidar dela.</p>
-      <button id="btn-iniciar" disabled>Iniciar câmera</button>
-      <small id="status-inicial">Carregando inteligência artificial...</small>
+      <button id="btn-iniciar">Iniciar câmera</button>
+      <div class="progresso" id="progresso-inicial"><div id="progresso-inicial-barra"></div></div>
+      <small id="status-inicial">Carregando a inteligência artificial…</small>
+      <small id="status-offline" class="hidden">✓ Funciona sem internet</small>
     </div>
   </div>
 
   <!-- HUD da RA -->
-  <div id="hud" class="hidden">
+  <div id="hud" class="hidden" data-fase="carregando">
     <div id="topo">
-      <span class="pill"><span class="ponto"></span> IA ativa</span>
+      <span class="pill"><span class="ponto"></span> <span id="topo-texto">IA ativa</span></span>
       <span class="pill" id="fps"></span>
     </div>
 
@@ -36,27 +47,53 @@
         <b id="etiqueta-nome"></b>
       </div>
     </div>
-    <p id="dica">Aponte para uma planta</p>
+    <div id="dica">
+      <b id="dica-titulo">Carregando a IA…</b>
+      <small id="dica-sub"></small>
+    </div>
 
-    <div id="cartao" class="hidden">
-      <div class="cartao-topo">
-        <div>
+    <!-- Cartão: sobe de baixo; arraste para baixo ou ⌄ para minimizar, ✕ para fechar -->
+    <section id="cartao" class="hidden" aria-labelledby="c-nome">
+      <div class="puxador" id="c-puxador" aria-hidden="true"><span></span></div>
+      <div class="cartao-topo" id="c-topo">
+        <span class="c-emoji" id="c-emoji"></span>
+        <div class="c-titulo">
           <h2 id="c-nome"></h2>
           <i id="c-cientifico"></i>
         </div>
+        <button class="btn-icone" id="c-minimizar" aria-label="Minimizar"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="btn-icone" id="c-fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+      </div>
+      <div class="c-corpo">
         <span id="c-pets" class="chip"></span>
+        <div class="linhas">
+          <div class="linha"><span class="ico">💧</span><div><small>REGA</small><b id="c-rega"></b></div></div>
+          <div class="linha"><span class="ico">☀️</span><div><small>LUZ</small><b id="c-luz"></b></div></div>
+        </div>
+        <p id="c-cuidados"></p>
+        <p class="curiosidade">💡 <span id="c-curiosidade"></span></p>
+        <p class="c-detalhe" id="c-outros-nomes"></p>
+        <p class="c-detalhe" id="c-pets-obs"></p>
+        <div class="confianca">
+          <small>Certeza da IA</small>
+          <div class="barra"><div id="c-barra"></div></div>
+          <b id="c-pct"></b>
+        </div>
+        <details class="c-fontes">
+          <summary>Fontes</summary>
+          <ul id="c-fontes"></ul>
+        </details>
       </div>
-      <div class="linhas">
-        <div class="linha"><span class="ico">💧</span><div><small>REGA</small><b id="c-rega"></b></div></div>
-        <div class="linha"><span class="ico">☀️</span><div><small>LUZ</small><b id="c-luz"></b></div></div>
-      </div>
-      <p id="c-cuidados"></p>
-      <p class="curiosidade">💡 <span id="c-curiosidade"></span></p>
-      <div class="confianca">
-        <small>Certeza da IA</small>
-        <div class="barra"><div id="c-barra"></div></div>
-        <b id="c-pct"></b>
-      </div>
+    </section>
+
+    <!-- Cartão minimizado -->
+    <div id="barra-planta" class="hidden">
+      <button id="bp-abrir" class="bp-abrir">
+        <span id="bp-emoji"></span>
+        <span class="bp-texto"><b id="bp-nome"></b><small>Toque para ver os cuidados</small></span>
+        <span class="bp-seta"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </button>
+      <button class="btn-icone" id="bp-fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
     </div>
   </div>
 

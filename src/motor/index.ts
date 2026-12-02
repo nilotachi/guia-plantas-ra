@@ -5,7 +5,7 @@
 // =====================================================================
 import * as tf from "@tensorflow/tfjs-core";
 import "@tensorflow/tfjs-backend-webgl";
-import { criarExtratores, vetorHibrido, type Extrator } from "./extratores";
+import { PESO_DOWNLOAD, criarExtratores, vetorHibrido, type Extrator } from "./extratores";
 import { K_VIZINHOS, VERSAO_MODELO, contarClasses, decodificar, votar, type ModeloPlantas } from "./formato";
 import { LADO } from "./recorte";
 
@@ -19,13 +19,27 @@ export async function prepararTf(): Promise<void> {
   await tf.ready();
 }
 
-/** Carrega as redes; a primeira análise de cada uma (preparo da placa de vídeo) já é feita aqui. */
-export async function carregarExtratores(base: string): Promise<Extrator[]> {
+/** Recebe o andamento do carregamento, de 0 a 1. */
+export type Progresso = (fracao: number) => void;
+
+/** Peso do aquecimento (1ª análise, preparo da placa de vídeo) no progresso; o resto é download. */
+const PESO_AQUECER = 0.12;
+
+/**
+ * Carrega as redes; a primeira análise de cada uma (preparo da placa de vídeo) já é feita aqui.
+ * `progresso` vai de 0 a 1 (download proporcional ao tamanho de cada rede, depois o aquecimento).
+ */
+export async function carregarExtratores(base: string, progresso?: Progresso): Promise<Extrator[]> {
   const ex = criarExtratores();
-  await Promise.all(ex.map((e) => e.carregar(base)));
+  const peso = ex.map((e) => PESO_DOWNLOAD[e.id] ?? 1);
+  const totalPeso = peso.reduce((a, b) => a + b, 0);
+  const feito = ex.map(() => 0);
+  const avisar = () => progresso?.((1 - PESO_AQUECER) * feito.reduce((s, f, i) => s + f * peso[i], 0) / totalPeso);
+  await Promise.all(ex.map((e, i) => e.carregar(base, (f) => { feito[i] = f; avisar(); })));
   const v = tf.tidy(() => vetorHibrido(ex, tf.zeros([LADO, LADO, 3], "int32")));
   await v.data();
   v.dispose();
+  progresso?.(1);
   return ex;
 }
 
@@ -47,10 +61,10 @@ export class Motor {
   ) {}
 
   /** `base` = pasta pública dos modelos (ex.: "./modelos/"). */
-  static async carregar(base: string): Promise<Motor> {
+  static async carregar(base: string, progresso?: Progresso): Promise<Motor> {
     await prepararTf();
     const [extratores, modelo, bytes] = await Promise.all([
-      carregarExtratores(base),
+      carregarExtratores(base, progresso),
       buscar(base + "modelo-plantas.json").then((r) => r.json() as Promise<ModeloPlantas>),
       buscar(base + "modelo-plantas.bin").then(async (r) => new Uint8Array(await r.arrayBuffer())),
     ]);

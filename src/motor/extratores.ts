@@ -10,8 +10,8 @@ export interface Extrator {
   /** gravado no modelo de plantas; mudar o id obriga a treinar de novo */
   readonly id: string;
   readonly dim: number;
-  /** `base` = pasta pública dos modelos (termina com "/") */
-  carregar(base: string): Promise<void>;
+  /** `base` = pasta pública dos modelos (termina com "/"); `progresso` recebe a fração baixada (0–1) */
+  carregar(base: string, progresso?: (fracao: number) => void): Promise<void>;
   /**
    * Imagem 224×224 (int32, 0–255) → vetor de tamanho `dim`, norma 1, valores ≥ 0.
    * Síncrono: chamar dentro de `tf.tidy`.
@@ -27,8 +27,9 @@ export class ExtratorMobileNet implements Extrator {
   readonly dim = 1280;
   private net?: mobilenet.MobileNet;
 
-  async carregar(base: string): Promise<void> {
-    this.net = await mobilenet.load({ version: 2, alpha: 1.0, modelUrl: base + "mobilenet/model.json" });
+  async carregar(base: string, progresso?: (fracao: number) => void): Promise<void> {
+    const modelUrl = tf.io.http(base + "mobilenet/model.json", { onProgress: progresso });
+    this.net = await mobilenet.load({ version: 2, alpha: 1.0, modelUrl });
   }
 
   extrair(pixels: tf.Tensor3D): tf.Tensor1D {
@@ -48,8 +49,8 @@ export class ExtratorAiy implements Extrator {
   readonly dim = 2102;
   private modelo?: GraphModel;
 
-  async carregar(base: string): Promise<void> {
-    this.modelo = await loadGraphModel(base + "aiy/model.json");
+  async carregar(base: string, progresso?: (fracao: number) => void): Promise<void> {
+    this.modelo = await loadGraphModel(base + "aiy/model.json", { onProgress: progresso });
   }
 
   extrair(pixels: tf.Tensor3D): tf.Tensor1D {
@@ -59,6 +60,9 @@ export class ExtratorAiy implements Extrator {
     return tf.sqrt(tf.div(p, tf.maximum(tf.sum(p), 1e-12)));
   }
 }
+
+/** Peso de cada rede no progresso do carregamento (≈ tamanho do download). */
+export const PESO_DOWNLOAD: Record<string, number> = { "mobilenet-v2-1.0": 14, "aiy-plants-v1": 4.9 };
 
 /** Ordem fixa: é a ordem dos blocos no vetor híbrido gravado no modelo de plantas. */
 export const criarExtratores = (): Extrator[] => [new ExtratorMobileNet(), new ExtratorAiy()];
