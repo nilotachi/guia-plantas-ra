@@ -1,0 +1,165 @@
+/* =====================================================================
+   Tokens do Design System v1.0 (Botanical Contemporary)
+   Única fonte de cores, espaços, bordas e tipografia do app.
+   Decisões: docs/DECISOES-DESIGN.md
+
+   Tema: segue o celular (prefers-color-scheme). O atributo data-theme
+   em <html> ("light" | "dark") força um tema — reservado para a opção
+   manual que entrará com Configurações.
+
+   Contraste (WCAG AA, texto ≥ 4,5:1) conferido em todas as combinações
+   texto/fundo previstas. Desvios em relação ao documento do DS:
+   - Text Secondary claro: #657065 → #606B60 (4,43 → 4,77 sobre Surface Secondary)
+   - Warning como texto no claro: #8A5A12 (o #B7791F só serve para ícone/borda, 3,64)
+   - Semânticas no escuro: versões claras (as do DS ficam entre 2,6 e 4,2)
+   ===================================================================== */
+
+:root {
+  /* ---------- Paleta base (referência; use os tokens semânticos abaixo) ---------- */
+  --verde-floresta: #245C38;
+  --verde-primario: #347D46;
+  --verde-salvia: #8DBB91;
+  --salvia-clara: #DCE8D8;
+  --creme-botanico: #F4F6F0;
+
+  /* ---------- Tema claro (padrão) ---------- */
+  color-scheme: light;
+  --cor-fundo: #F4F6F0;
+  --cor-superficie: #FFFFFF;
+  --cor-superficie-2: #EAEFE6;
+  --cor-primaria: #245C38;
+  --cor-primaria-hover: #347D46;
+  --cor-sobre-primaria: #FFFFFF;
+  --cor-texto: #202820;
+  --cor-texto-2: #606B60;
+  --cor-borda: #DDE4D9;
+  --cor-destaque: #DCE8D8;       /* fundos suaves: seleção, halos */
+
+  --cor-perigo: #B93832;
+  --cor-perigo-fundo: #FBE7E5;
+  --cor-sobre-perigo: #FFFFFF;
+  --cor-alerta: #8A5A12;         /* texto */
+  --cor-alerta-icone: #B7791F;   /* ícones e bordas (≥ 3:1) */
+  --cor-alerta-fundo: #FBF0DC;
+  --cor-sucesso: #28764A;
+  --cor-sucesso-fundo: #E2F1E6;
+
+  --sombra-1: 0 1px 2px rgba(32, 40, 32, .06), 0 2px 8px rgba(32, 40, 32, .06);
+  --sombra-2: 0 8px 24px rgba(32, 40, 32, .14);
+  --sombra-3: 0 -10px 30px rgba(16, 26, 20, .28);
+
+  /* ---------- Câmera: sempre escura, independe do tema ---------- */
+  --cam-fundo: #000;
+  --cam-veu: rgba(16, 26, 20, .55);        /* escurece o quadro congelado */
+  --cam-pilula: rgba(16, 26, 20, .72);     /* pílulas e dica sobre o vídeo: ≥ 4,5:1 mesmo sobre imagem branca */
+  --cam-texto: #F0F3EC;
+  --cam-mira: rgba(240, 243, 236, .85);
+  --cam-acento: #8DBB91;                   /* mira travada, ponto "IA ativa" */
+  --cam-alerta-fundo: #E5AE5C;             /* planta não reconhecida */
+  --cam-alerta-texto: #101A14;
+  --cam-etiqueta-fundo: #F0F3EC;           /* etiqueta clara "presa" na planta */
+  --cam-etiqueta-texto: #101A14;
+
+  /* ---------- Tipografia ---------- */
+  --fonte-ui: "Inter", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --fonte-editorial: "DM Serif Display", Georgia, "Times New Roman", serif;
+
+  --texto-display: 32px;
+  --texto-h1: 28px;
+  --texto-h2: 24px;
+  --texto-h3: 20px;
+  --texto-corpo: 16px;
+  --texto-pequeno: 14px;
+  --texto-legenda: 12px;
+
+  --altura-titulo: 1.2;
+  --altura-corpo: 1.5;
+  --peso-normal: 400;
+  --peso-medio: 500;
+  --peso-forte: 600;
+  --peso-negrito: 700;
+
+  /* ---------- Espaçamento (escala de 4px) ---------- */
+  --espaco-xs: 4px;
+  --espaco-sm: 8px;
+  --espaco-md: 12px;
+  --espaco-lg: 16px;
+  --espaco-xl: 24px;
+  --espaco-2xl: 32px;
+  --espaco-3xl: 48px;
+  --espaco-4xl: 64px;
+
+  /* ---------- Bordas ---------- */
+  --raio-botao: 14px;
+  --raio-cartao: 18px;
+  --raio-container: 24px;
+  --raio-pilula: 999px;
+  --raio-circulo: 50%;
+
+  /* ---------- Toque ---------- */
+  --toque-min: 44px;
+  --toque-ideal: 48px;
+
+  /* ---------- Movimento ---------- */
+  --duracao-rapida: .15s;
+  --duracao-media: .3s;
+  --curva-saida: cubic-bezier(.2, 1.1, .4, 1);
+}
+
+/* ---------- Tema escuro: do sistema, exceto se forçado para claro ---------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --cor-fundo: #101A14;
+    --cor-superficie: #1B2920;
+    --cor-superficie-2: #26382B;
+    --cor-primaria: #8DBB91;
+    --cor-primaria-hover: #A3CBA6;
+    --cor-sobre-primaria: #101A14;
+    --cor-texto: #F0F3EC;
+    --cor-texto-2: #B2BDB1;
+    --cor-borda: #35463A;
+    --cor-destaque: #26382B;
+
+    --cor-perigo: #F0908A;
+    --cor-perigo-fundo: #3B201E;
+    --cor-sobre-perigo: #101A14;
+    --cor-alerta: #E5AE5C;
+    --cor-alerta-icone: #E5AE5C;
+    --cor-alerta-fundo: #382C17;
+    --cor-sucesso: #7CC79A;
+    --cor-sucesso-fundo: #1C3A27;
+
+    --sombra-1: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 8px rgba(0, 0, 0, .25);
+    --sombra-2: 0 8px 24px rgba(0, 0, 0, .45);
+    --sombra-3: 0 -10px 30px rgba(0, 0, 0, .5);
+  }
+}
+
+/* ---------- Tema escuro forçado (opção manual futura) ---------- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --cor-fundo: #101A14;
+  --cor-superficie: #1B2920;
+  --cor-superficie-2: #26382B;
+  --cor-primaria: #8DBB91;
+  --cor-primaria-hover: #A3CBA6;
+  --cor-sobre-primaria: #101A14;
+  --cor-texto: #F0F3EC;
+  --cor-texto-2: #B2BDB1;
+  --cor-borda: #35463A;
+  --cor-destaque: #26382B;
+
+  --cor-perigo: #F0908A;
+  --cor-perigo-fundo: #3B201E;
+  --cor-sobre-perigo: #101A14;
+  --cor-alerta: #E5AE5C;
+  --cor-alerta-icone: #E5AE5C;
+  --cor-alerta-fundo: #382C17;
+  --cor-sucesso: #7CC79A;
+  --cor-sucesso-fundo: #1C3A27;
+
+  --sombra-1: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 8px rgba(0, 0, 0, .25);
+  --sombra-2: 0 8px 24px rgba(0, 0, 0, .45);
+  --sombra-3: 0 -10px 30px rgba(0, 0, 0, .5);
+}

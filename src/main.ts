@@ -7,7 +7,7 @@ import "./estilo.css";
 import * as tf from "@tensorflow/tfjs-core";
 import { Motor, recortarCentro } from "./motor";
 import { CATALOGO, buscarPlanta, textoPets, validarCatalogo, type Planta } from "./catalogo";
-import { MaquinaDeEstados, interpretar, type Estado } from "./estados";
+import { LIMIAR_PLANTA, MaquinaDeEstados, interpretar, type Estado } from "./estados";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -23,6 +23,15 @@ const congelado = $<HTMLCanvasElement>("congelado");
 
 const SUAVIZACAO = 0.6; // média móvel entre quadros
 const INTERVALO_MS = 120; // pausa entre análises (bateria)
+
+/**
+ * Selo de confiança do cartão. A "certeza" é a média suavizada dos votos do kNN
+ * (não uma probabilidade calibrada), e o cartão só abre a partir de LIMIAR_PLANTA.
+ * Por isso há só duas faixas: "Provável" (LIMIAR_PLANTA até CERTEZA_ALTA) e "Alta".
+ */
+const CERTEZA_ALTA = 0.8;
+if (CERTEZA_ALTA <= LIMIAR_PLANTA) console.warn("CERTEZA_ALTA deveria ser maior que LIMIAR_PLANTA");
+const SELO = { alta: "Alta", provavel: "Provável" } as const;
 
 const maquina = new MaquinaDeEstados();
 let motor: Motor | null = null;
@@ -157,9 +166,9 @@ function desenhar(): void {
   $("barra-planta").classList.toggle("hidden", !minimizado);
 
   if (cartaoAberto) {
-    const pct = Math.round(e.certeza * 100);
-    $("c-barra").style.width = pct + "%";
-    $("c-pct").textContent = pct + "%";
+    const nivel = e.certeza >= CERTEZA_ALTA ? "alta" : "provavel";
+    $("c-selo").dataset.nivel = nivel;
+    $("c-selo-texto").textContent = SELO[nivel];
   }
 
   // dica abaixo da mira

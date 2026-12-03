@@ -1,4 +1,32 @@
-fotos/
+# Dependências e build
 node_modules/
 dist/
-.claude/settings.local.json
+.vite/
+*.tsbuildinfo
+
+# Fotos de treino (privadas, ficam só na máquina)
+fotos/
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# Logs
+*.log
+npm-debug.log*
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.vscode/
+.idea/
+
+# Ferramentas do Claude (configuração local)
+.claude/

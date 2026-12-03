@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#1b5e20" />
+  <!-- cor da barra do navegador: acompanha o tema do celular (tokens --cor-fundo) -->
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F6F0" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101A14" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -74,10 +76,14 @@
         <p class="curiosidade">💡 <span id="c-curiosidade"></span></p>
         <p class="c-detalhe" id="c-outros-nomes"></p>
         <p class="c-detalhe" id="c-pets-obs"></p>
+        <!-- Selo de confiança: faixa + texto + ícone (não depende só da cor) -->
         <div class="confianca">
           <small>Certeza da IA</small>
-          <div class="barra"><div id="c-barra"></div></div>
-          <b id="c-pct"></b>
+          <span class="selo" id="c-selo" data-nivel="alta">
+            <svg class="selo-ico selo-ico-alta" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 12.5l2.7 2.7L16 9.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <svg class="selo-ico selo-ico-provavel" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="3.5 3"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>
+            <span id="c-selo-texto">Alta</span>
+          </span>
         </div>
         <details class="c-fontes">
           <summary>Fontes</summary>
