@@ -31,6 +31,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   display: flex; align-items: center; justify-content: center; padding: var(--espaco-xl);
   background: linear-gradient(160deg, var(--cor-fundo) 0%, var(--cor-superficie-2) 100%);
 }
+.overlay.saindo { opacity: 0; pointer-events: none; transition: opacity var(--duracao-media) ease-out; }
 .inicio-card {
   width: 100%; max-width: 380px; text-align: center;
   background: var(--cor-superficie); border: 1px solid var(--cor-borda); border-radius: var(--raio-container);

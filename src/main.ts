@@ -255,6 +255,35 @@ async function loop(): Promise<void> {
 // =====================================================================
 //  Câmera
 // =====================================================================
+/**
+ * Espera o vídeo exibir alguns quadros antes de tirar a tela inicial.
+ * No iPhone (Safari e Chrome) os primeiros quadros aparecem pequenos, no tamanho
+ * original da câmera, e só depois ocupam a tela; a tela inicial cobre essa fase.
+ */
+function quadrosProntos(v: HTMLVideoElement, quadros = 6, limiteMs = 1500): Promise<void> {
+  return new Promise((pronto) => {
+    let feito = false;
+    const fim = () => { if (!feito) { feito = true; requestAnimationFrame(() => pronto()); } };
+    setTimeout(fim, limiteMs);
+    if ("requestVideoFrameCallback" in v) {
+      let n = 0;
+      const cb = () => (++n >= quadros ? fim() : v.requestVideoFrameCallback(cb));
+      v.requestVideoFrameCallback(cb);
+    } else {
+      setTimeout(fim, 400);
+    }
+  });
+}
+
+/** Tira a tela inicial com um fade curto (sem animação se "reduzir movimento"). */
+function sairTelaInicial(): void {
+  const tela = $("tela-inicial");
+  tela.classList.add("saindo");
+  const esconder = () => tela.classList.add("hidden");
+  tela.addEventListener("transitionend", esconder, { once: true });
+  setTimeout(esconder, 600); // garante, se a transição não rodar
+}
+
 async function abrirCamera(): Promise<void> {
   const btn = $<HTMLButtonElement>("btn-iniciar");
   btn.disabled = true;
@@ -267,8 +296,9 @@ async function abrirCamera(): Promise<void> {
     });
     video.srcObject = stream;
     await video.play();
-    $("tela-inicial").classList.add("hidden");
+    await quadrosProntos(video);
     $("hud").classList.remove("hidden");
+    sairTelaInicial();
     desenhar();
     void loop();
   } catch (e) {

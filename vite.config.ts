@@ -57,7 +57,8 @@ function listarArquivos(dir: string, raiz = dir): string[] {
 
 /**
  * Só no build: gera dist/sw.js a partir de src/pwa/service-worker.js, com a lista de tudo
- * que o app precisa (arquivos do Vite + public/) e uma versão = hash do conteúdo.
+ * que o app precisa (arquivos do Vite + public/), em dois grupos com versões próprias
+ * (app e IA = public/modelos/), cada uma = hash do conteúdo do grupo.
  * Assim o app funciona sem internet, e qualquer mudança (inclusive um modelo retreinado)
  * gera um sw.js diferente, que o navegador detecta e instala.
  */
@@ -69,22 +70,29 @@ function pwa(): Plugin {
     configResolved(c) { publico = c.publicDir; },
     generateBundle(_, bundle) {
       const modelo = readFileSync("src/pwa/service-worker.js", "utf-8");
-      const hash = createHash("sha256").update(modelo);
-      const arquivos = ["./"];
+      // Dois grupos com versões separadas: a IA (modelos/, ~20 MB) só é baixada
+      // de novo quando um modelo muda, não a cada mudança de código ou estilo.
+      const hashApp = createHash("sha256").update(modelo);
+      const hashIa = createHash("sha256");
+      const app = ["./"], ia: string[] = [];
       for (const [nome, item] of Object.entries(bundle)) {
-        arquivos.push(nome);
-        hash.update(nome).update(item.type === "chunk" ? item.code : item.source);
+        app.push(nome);
+        hashApp.update(nome).update(item.type === "chunk" ? item.code : item.source);
       }
       for (const nome of listarArquivos(publico)) {
-        arquivos.push(nome);
-        hash.update(nome).update(readFileSync(join(publico, nome)));
+        const ehIa = nome.startsWith("modelos/");
+        (ehIa ? ia : app).push(nome);
+        (ehIa ? hashIa : hashApp).update(nome).update(readFileSync(join(publico, nome)));
       }
+      const lista = (a: string[]) => JSON.stringify(a.sort(), null, 2);
       this.emitFile({
         type: "asset",
         fileName: "sw.js",
         source: modelo
-          .replace("__VERSAO__", hash.digest("hex").slice(0, 12))
-          .replace("__ARQUIVOS__", JSON.stringify(arquivos.sort(), null, 2)),
+          .replace("__VERSAO_APP__", hashApp.digest("hex").slice(0, 12))
+          .replace("__VERSAO_IA__", hashIa.digest("hex").slice(0, 12))
+          .replace("__ARQUIVOS_APP__", lista(app))
+          .replace("__ARQUIVOS_IA__", lista(ia)),
       });
     },
   };
