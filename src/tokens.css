@@ -1,11 +1,13 @@
 /* =====================================================================
-   Tokens do Design System v1.0 (Botanical Contemporary)
+   Tokens do Design System v1.1 — estilo E · Lúdico (escolhido na Etapa B, B18)
    Única fonte de cores, espaços, bordas e tipografia do app.
    Decisões: docs/DECISOES-DESIGN.md
 
    Tema: segue o celular (prefers-color-scheme). O atributo data-theme
-   em <html> ("light" | "dark") força um tema — reservado para a opção
-   manual que entrará com Configurações.
+   em <html> ("light" | "dark") força um tema (Configurações › Aparência).
+
+   Lúdico: contorno de 2px na cor --cor-borda (tinta), sombra chapada
+   (--sombra-1/2) e cores alternadas --lu-* nos cartões.
 
    Contraste (WCAG AA, texto ≥ 4,5:1) conferido em todas as combinações
    texto/fundo previstas. Desvios em relação ao documento do DS:
@@ -24,16 +26,25 @@
 
   /* ---------- Tema claro (padrão) ---------- */
   color-scheme: light;
-  --cor-fundo: #F4F6F0;
+  --cor-fundo: #FFF6E5;
   --cor-superficie: #FFFFFF;
-  --cor-superficie-2: #EAEFE6;
-  --cor-primaria: #245C38;
-  --cor-primaria-hover: #347D46;
+  --cor-superficie-2: #FFEFD0;
+  --cor-primaria: #1E6B3A;
+  --cor-primaria-hover: #23804A;
   --cor-sobre-primaria: #FFFFFF;
-  --cor-texto: #202820;
-  --cor-texto-2: #606B60;
-  --cor-borda: #DDE4D9;
-  --cor-destaque: #DCE8D8;       /* fundos suaves: seleção, halos */
+  --cor-texto: #22201C;
+  --cor-texto-2: #55504A;
+  --cor-borda: #22201C;          /* contorno "tinta" do Lúdico */
+  --cor-destaque: #FFE3A3;       /* fundos suaves: seleção, item ativo */
+
+  /* cores alternadas dos cartões (só fundo; o texto continua --cor-texto) */
+  --lu-amarelo: #FFD66B;
+  --lu-rosa: #FFC9D4;
+  --lu-azul: #C4E5FF;
+  --lu-verde: #CDEFBB;
+  /* ilustração do convite */
+  --folha-1: #347D46; --folha-2: #5E9C67; --folha-3: #245C38;
+  --barro: #E07A4F; --barro-escuro: #22201C;
 
   --cor-perigo: #B93832;
   --cor-perigo-fundo: #FBE7E5;
@@ -44,8 +55,8 @@
   --cor-sucesso: #28764A;
   --cor-sucesso-fundo: #E2F1E6;
 
-  --sombra-1: 0 1px 2px rgba(32, 40, 32, .06), 0 2px 8px rgba(32, 40, 32, .06);
-  --sombra-2: 0 8px 24px rgba(32, 40, 32, .14);
+  --sombra-1: 2px 2px 0 var(--cor-borda);   /* sombra chapada */
+  --sombra-2: 3px 3px 0 var(--cor-borda);
   --sombra-3: 0 -10px 30px rgba(16, 26, 20, .28);
 
   /* ---------- Câmera: sempre escura, independe do tema ---------- */
@@ -92,7 +103,7 @@
   /* ---------- Bordas ---------- */
   --raio-botao: 14px;
   --raio-cartao: 18px;
-  --raio-container: 24px;
+  --raio-container: 22px;
   --raio-pilula: 999px;
   --raio-circulo: 50%;
 
@@ -110,16 +121,22 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --cor-fundo: #101A14;
-    --cor-superficie: #1B2920;
-    --cor-superficie-2: #26382B;
-    --cor-primaria: #8DBB91;
-    --cor-primaria-hover: #A3CBA6;
-    --cor-sobre-primaria: #101A14;
-    --cor-texto: #F0F3EC;
-    --cor-texto-2: #B2BDB1;
-    --cor-borda: #35463A;
-    --cor-destaque: #26382B;
+    --cor-fundo: #1A1712;
+    --cor-superficie: #26221B;
+    --cor-superficie-2: #312B21;
+    --cor-primaria: #8EE0A6;
+    --cor-primaria-hover: #A8E9BB;
+    --cor-sobre-primaria: #1A1712;
+    --cor-texto: #FFF4E0;
+    --cor-texto-2: #D5C9B2;
+    --cor-borda: #FFF4E0;
+    --cor-destaque: #3A321F;
+    --lu-amarelo: #4F3F14;
+    --lu-rosa: #4A2730;
+    --lu-azul: #1D3649;
+    --lu-verde: #263F22;
+    --folha-1: #6FA878; --folha-2: #8DBB91; --folha-3: #4F8A5B;
+    --barro: #C96A43; --barro-escuro: #FFF4E0;
 
     --cor-perigo: #F0908A;
     --cor-perigo-fundo: #3B201E;
@@ -130,25 +147,31 @@
     --cor-sucesso: #7CC79A;
     --cor-sucesso-fundo: #1C3A27;
 
-    --sombra-1: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 8px rgba(0, 0, 0, .25);
-    --sombra-2: 0 8px 24px rgba(0, 0, 0, .45);
+    --sombra-1: 2px 2px 0 var(--cor-borda);
+    --sombra-2: 3px 3px 0 var(--cor-borda);
     --sombra-3: 0 -10px 30px rgba(0, 0, 0, .5);
   }
 }
 
-/* ---------- Tema escuro forçado (opção manual futura) ---------- */
+/* ---------- Tema escuro forçado (Configurações) ---------- */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --cor-fundo: #101A14;
-  --cor-superficie: #1B2920;
-  --cor-superficie-2: #26382B;
-  --cor-primaria: #8DBB91;
-  --cor-primaria-hover: #A3CBA6;
-  --cor-sobre-primaria: #101A14;
-  --cor-texto: #F0F3EC;
-  --cor-texto-2: #B2BDB1;
-  --cor-borda: #35463A;
-  --cor-destaque: #26382B;
+  --cor-fundo: #1A1712;
+  --cor-superficie: #26221B;
+  --cor-superficie-2: #312B21;
+  --cor-primaria: #8EE0A6;
+  --cor-primaria-hover: #A8E9BB;
+  --cor-sobre-primaria: #1A1712;
+  --cor-texto: #FFF4E0;
+  --cor-texto-2: #D5C9B2;
+  --cor-borda: #FFF4E0;
+  --cor-destaque: #3A321F;
+  --lu-amarelo: #4F3F14;
+  --lu-rosa: #4A2730;
+  --lu-azul: #1D3649;
+  --lu-verde: #263F22;
+  --folha-1: #6FA878; --folha-2: #8DBB91; --folha-3: #4F8A5B;
+  --barro: #C96A43; --barro-escuro: #FFF4E0;
 
   --cor-perigo: #F0908A;
   --cor-perigo-fundo: #3B201E;
@@ -159,7 +182,7 @@
   --cor-sucesso: #7CC79A;
   --cor-sucesso-fundo: #1C3A27;
 
-  --sombra-1: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 8px rgba(0, 0, 0, .25);
-  --sombra-2: 0 8px 24px rgba(0, 0, 0, .45);
+  --sombra-1: 2px 2px 0 var(--cor-borda);
+  --sombra-2: 3px 3px 0 var(--cor-borda);
   --sombra-3: 0 -10px 30px rgba(0, 0, 0, .5);
 }

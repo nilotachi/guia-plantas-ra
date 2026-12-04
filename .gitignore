@@ -30,3 +30,6 @@ desktop.ini
 
 # Ferramentas do Claude (configuração local)
 .claude/
+
+# Protótipos de estilo e imagens de comparação (fora do app)
+prototipo/

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <!-- cor da barra do navegador: acompanha o tema do celular (tokens --cor-fundo) -->
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F6F0" />
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#101A14" />
+  <!-- cor da barra do navegador: o app troca pela cor da tela atual (preta na câmera) -->
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFF6E5" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1A1712" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -14,94 +14,293 @@
   <link rel="icon" href="./icones/icone.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./icones/apple-touch-icon.png" />
   <title>Guia de Plantas RA</title>
+  <!-- Fundo já no primeiro quadro (antes do CSS) e o estilo no <head>: nunca aparece HTML sem estilo -->
+  <style>
+    html { background: #FFF6E5; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) { html { background: #1A1712; } }
+    html[data-theme="light"] { background: #FFF6E5; }
+    html[data-theme="dark"] { background: #1A1712; }
+  </style>
+  <script>try { var t = localStorage.getItem("plantas-tema"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <link rel="stylesheet" href="./src/estilo.css" />
 </head>
 <body>
-
-  <!-- Câmera ao vivo (fundo da RA) e quadro congelado enquanto o cartão está aberto -->
-  <video id="camera" playsinline muted autoplay></video>
-  <canvas id="congelado" class="hidden"></canvas>
-  <div id="escurecer" class="hidden"></div>
-
-  <!-- Tela inicial: a IA carrega enquanto o usuário lê; a câmera pode abrir antes de terminar -->
-  <div id="tela-inicial" class="overlay">
-    <div class="inicio-card">
+  <!-- Abertura: a IA carrega aqui; "Começar" pede a câmera uma vez e entra no app -->
+  <div id="tela-inicial" class="abertura">
+    <div class="abertura-card">
       <img class="logo" src="./icones/icone.svg" alt="" width="88" height="88" />
-      <h1>Guia de Plantas RA</h1>
+      <h1 class="titulo-editorial">Guia de Plantas RA</h1>
       <p>Aponte a câmera para uma planta. A inteligência artificial reconhece a espécie e mostra como cuidar dela.</p>
-      <button id="btn-iniciar">Iniciar câmera</button>
-      <div class="progresso" id="progresso-inicial"><div id="progresso-inicial-barra"></div></div>
-      <small id="status-inicial">Carregando a inteligência artificial…</small>
-      <small id="status-offline" class="hidden">✓ Funciona sem internet</small>
+      <div class="progresso" id="progresso-ia" aria-hidden="true"><span id="progresso-ia-barra"></span></div>
+      <small id="status-inicial" aria-live="polite">Carregando a inteligência artificial…</small>
+      <button type="button" class="btn btn-primario" id="btn-comecar" disabled>Começar</button>
+      <small class="abertura-nota">Ao começar, o celular pede acesso à câmera uma vez.</small>
     </div>
   </div>
 
-  <!-- HUD da RA -->
-  <div id="hud" class="hidden" data-fase="carregando">
-    <div id="topo">
-      <span class="pill"><span class="ponto"></span> <span id="topo-texto">IA ativa</span></span>
-      <span class="pill" id="fps"></span>
-    </div>
-
-    <div id="mira">
-      <span></span><span></span><span></span><span></span>
-      <div id="etiqueta" class="hidden">
-        <span id="etiqueta-emoji">🌱</span>
-        <b id="etiqueta-nome"></b>
-      </div>
-    </div>
-    <div id="dica">
-      <b id="dica-titulo">Carregando a IA…</b>
-      <small id="dica-sub"></small>
-    </div>
-
-    <!-- Cartão: sobe de baixo; arraste para baixo ou ⌄ para minimizar, ✕ para fechar -->
-    <section id="cartao" class="hidden" aria-labelledby="c-nome">
-      <div class="puxador" id="c-puxador" aria-hidden="true"><span></span></div>
-      <div class="cartao-topo" id="c-topo">
-        <span class="c-emoji" id="c-emoji"></span>
-        <div class="c-titulo">
-          <h2 id="c-nome"></h2>
-          <i id="c-cientifico"></i>
+  <!-- Telas por endereço: #/inicio, #/identificar, #/colecao, #/guia, #/planta/<id>, #/config -->
+  <main id="telas">
+    <!-- ================= INÍCIO ================= -->
+    <section class="tela" data-tela="inicio" aria-labelledby="t-inicio">
+      <header class="topo">
+        <div>
+          <p class="saudacao" id="saudacao"></p>
+          <h1 id="t-inicio" class="titulo-editorial">Seu cantinho verde</h1>
         </div>
-        <button class="btn-icone" id="c-minimizar" aria-label="Minimizar"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <button class="btn-icone" id="c-fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
-      </div>
-      <div class="c-corpo">
-        <span id="c-pets" class="chip"></span>
-        <div class="linhas">
-          <div class="linha"><span class="ico">💧</span><div><small>REGA</small><b id="c-rega"></b></div></div>
-          <div class="linha"><span class="ico">☀️</span><div><small>LUZ</small><b id="c-luz"></b></div></div>
-        </div>
-        <p id="c-cuidados"></p>
-        <p class="curiosidade">💡 <span id="c-curiosidade"></span></p>
-        <p class="c-detalhe" id="c-outros-nomes"></p>
-        <p class="c-detalhe" id="c-pets-obs"></p>
-        <!-- Selo de confiança: faixa + texto + ícone (não depende só da cor) -->
-        <div class="confianca">
-          <small>Certeza da IA</small>
-          <span class="selo" id="c-selo" data-nivel="alta">
-            <svg class="selo-ico selo-ico-alta" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 12.5l2.7 2.7L16 9.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <svg class="selo-ico selo-ico-provavel" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-dasharray="3.5 3"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>
-            <span id="c-selo-texto">Alta</span>
+        <a class="btn-icone" href="#/config" aria-label="Configurações">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </a>
+      </header>
+
+      <!-- Convite principal: a IA carrega em segundo plano; a câmera já pode abrir -->
+      <a class="convite" href="#/identificar">
+        <svg class="convite-vaso" viewBox="0 0 120 140" aria-hidden="true">
+          <path class="folha-a" d="M60 78C40 70 26 52 30 26c22 6 34 26 30 52z"/>
+          <path class="folha-b" d="M62 80c4-24 22-40 46-38-2 24-20 38-46 38z"/>
+          <path class="folha-c" d="M58 84C44 84 24 78 14 60c18-8 36-2 44 24z"/>
+          <path class="nervura" d="M60 78C52 60 42 44 32 30M62 80c12-14 26-26 44-36M58 84C46 76 32 68 18 62"/>
+          <rect class="vaso-borda" x="30" y="84" width="60" height="12" rx="3"/>
+          <path class="vaso" d="M34 96h52l-7 38a4 4 0 0 1-4 3H45a4 4 0 0 1-4-3z"/>
+        </svg>
+        <span class="convite-texto">
+          <span class="convite-pilula" id="ia-pilula"><span class="ponto-ok" id="ia-ponto" aria-hidden="true"></span> <span id="ia-status">IA pronta</span></span>
+          <b class="titulo-editorial">Que planta é essa?</b>
+          <small>Aponte a câmera para as folhas e descubra o nome e os cuidados.</small>
+          <span class="convite-botao">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.4-2h5.8l1.4 2h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            Abrir câmera
           </span>
+        </span>
+      </a>
+
+      <!-- Você sabia?: curiosidade de uma planta do guia, muda a cada dia -->
+      <a class="dica-dia" id="dica-dia" href="#/inicio">
+        <span class="dica-rotulo">🌱 Você sabia?</span>
+        <b class="dica-nome titulo-editorial" id="dica-nome"></b>
+        <p id="dica-texto"></p>
+        <span class="dica-link">Ler a ficha completa ›</span>
+      </a>
+
+      <!-- Plantas do guia: até 8 aqui; o resto em "Ver todas" -->
+      <section class="bloco" aria-labelledby="t-guia">
+        <div class="bloco-topo">
+          <h2 id="t-guia" class="titulo-editorial">Plantas do guia</h2>
+          <a class="link" href="#/guia" id="ver-todas"></a>
         </div>
-        <details class="c-fontes">
-          <summary>Fontes</summary>
-          <ul id="c-fontes"></ul>
-        </details>
+        <ul class="prateleira" id="lista-guia"></ul>
+      </section>
+    </section>
+
+    <!-- ================= IDENTIFICAR (câmera, imersiva e sempre escura) ================= -->
+    <section class="tela tela-camera" data-tela="identificar" aria-label="Identificar">
+      <video id="camera" playsinline muted autoplay></video>
+      <canvas id="congelado" class="hidden"></canvas>
+      <div id="escurecer" class="hidden"></div>
+
+      <div id="hud" data-fase="carregando">
+        <div id="topo">
+          <a class="cam-btn" href="#/inicio" id="cam-sair" aria-label="Sair da câmera">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+          </a>
+          <span class="pill"><span class="ponto"></span> <span id="topo-texto">IA ativa</span></span>
+          <span class="pill" id="fps"></span>
+        </div>
+
+        <div id="mira">
+          <span></span><span></span><span></span><span></span>
+          <div id="etiqueta" class="hidden">
+            <span id="etiqueta-emoji">🌱</span>
+            <b id="etiqueta-nome"></b>
+          </div>
+        </div>
+        <div id="dica">
+          <b id="dica-titulo">Abrindo a câmera…</b>
+          <small id="dica-sub"></small>
+        </div>
+
+        <!-- Ficha: sobe de baixo; "Ver todos os cuidados" abre em tela cheia.
+             Pequena: ⌄ minimiza e ✕ fecha. Tela cheia: Minimizar (volta à câmera) e Fechar (vai ao Início). -->
+        <section id="cartao" class="hidden" aria-labelledby="c-nome">
+          <div class="puxador" id="c-puxador" aria-hidden="true"><span></span></div>
+          <div class="ficha-barra">
+            <button type="button" class="btn-texto" id="c-reduzir">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Minimizar
+            </button>
+            <a class="btn-texto" href="#/inicio" id="c-sair">
+              Fechar
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>
+            </a>
+          </div>
+          <div class="cartao-topo" id="c-topo">
+            <span class="halo" id="c-emoji" aria-hidden="true"></span>
+            <div class="c-titulo">
+              <h2 id="c-nome" class="titulo-editorial"></h2>
+              <i id="c-cientifico"></i>
+            </div>
+            <button type="button" class="btn-icone" id="c-minimizar" aria-label="Minimizar"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button type="button" class="btn-icone" id="c-fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+          </div>
+          <div class="c-corpo" id="c-corpo">
+            <!-- Selo de confiança: faixa + texto + ícone (não depende só da cor) -->
+            <div class="selo-linha">
+              <span class="selo" id="c-selo" data-nivel="alta">
+                <svg class="selo-ico selo-ico-alta" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M8 12.5l2.7 2.7L16 9.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <svg class="selo-ico selo-ico-provavel" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1.2" fill="currentColor"/></svg>
+                <span>Certeza da IA: <b id="c-selo-texto">Alta</b></span>
+              </span>
+              <span id="c-pets" class="chip"></span>
+            </div>
+            <div class="linhas">
+              <div class="linha"><span class="ico" aria-hidden="true">💧</span><div><small>REGA</small><b id="c-rega"></b></div></div>
+              <div class="linha"><span class="ico" aria-hidden="true">☀️</span><div><small>LUZ</small><b id="c-luz"></b></div></div>
+            </div>
+            <div class="c-mais" id="c-mais" hidden>
+              <div class="cartao-texto"><h3>Cuidados</h3><p id="c-cuidados"></p></div>
+              <div class="cartao-texto"><h3>Curiosidade</h3><p id="c-curiosidade"></p></div>
+              <p class="c-detalhe" id="c-outros-nomes"></p>
+              <p class="c-detalhe" id="c-pets-obs"></p>
+              <details class="c-fontes">
+                <summary>Fontes</summary>
+                <ul id="c-fontes"></ul>
+              </details>
+            </div>
+          </div>
+          <div class="acoes">
+            <button type="button" class="btn btn-primario" id="c-salvar"></button>
+            <button type="button" class="btn btn-secundario" id="c-detalhes" aria-controls="c-mais">Ver todos os cuidados</button>
+          </div>
+        </section>
+
+        <!-- Ficha minimizada -->
+        <div id="barra-planta" class="hidden">
+          <button type="button" id="bp-abrir" class="bp-abrir">
+            <span id="bp-emoji" aria-hidden="true"></span>
+            <span class="bp-texto"><b id="bp-nome"></b><small>Toque para ver os cuidados</small></span>
+            <span class="bp-seta"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          </button>
+          <button type="button" class="btn-icone" id="bp-fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+        </div>
       </div>
     </section>
 
-    <!-- Cartão minimizado -->
-    <div id="barra-planta" class="hidden">
-      <button id="bp-abrir" class="bp-abrir">
-        <span id="bp-emoji"></span>
-        <span class="bp-texto"><b id="bp-nome"></b><small>Toque para ver os cuidados</small></span>
-        <span class="bp-seta"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-      </button>
-      <button class="btn-icone" id="bp-fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></button>
-    </div>
-  </div>
+    <!-- ================= MINHA COLEÇÃO ================= -->
+    <section class="tela" data-tela="colecao" aria-labelledby="t-colecao">
+      <header class="topo"><h1 id="t-colecao" class="titulo-editorial">Minha coleção</h1></header>
+      <div class="vazio" id="colecao-vazia">
+        <span class="vazio-ico" aria-hidden="true">🪴</span>
+        <h2>Sua coleção está vazia</h2>
+        <p>Quando a IA reconhecer uma planta, toque em <b>Salvar na coleção</b> para guardá-la aqui com a data.</p>
+        <a class="btn btn-primario" href="#/identificar">Identificar uma planta</a>
+      </div>
+      <ul class="lista-plantas" id="lista-colecao"></ul>
+    </section>
+
+    <!-- ================= GUIA COMPLETO ("Ver todas") ================= -->
+    <section class="tela" data-tela="guia" aria-labelledby="t-guia-completo">
+      <header class="topo topo-voltar">
+        <a class="btn-icone" href="#/inicio" aria-label="Voltar">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <h1 id="t-guia-completo" class="titulo-editorial">Plantas do guia</h1>
+      </header>
+      <label class="busca">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input type="search" id="busca-guia" placeholder="Buscar pelo nome" aria-label="Buscar planta pelo nome" autocomplete="off" />
+      </label>
+      <p class="contagem guia-contagem" id="guia-contagem"></p>
+      <p class="guia-vazio hidden" id="guia-vazio">Nenhuma planta com esse nome no guia.</p>
+      <ul class="grade-guia" id="lista-guia-completa"></ul>
+    </section>
+
+    <!-- ================= DETALHE DA PLANTA ================= -->
+    <section class="tela" data-tela="planta" aria-labelledby="p-nome">
+      <header class="topo topo-voltar">
+        <a class="btn-icone" id="p-voltar" href="#/inicio" aria-label="Voltar">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </header>
+      <div class="detalhe-cabeca">
+        <span class="halo halo-grande" id="p-emoji" aria-hidden="true"></span>
+        <h1 id="p-nome" class="titulo-editorial"></h1>
+        <i id="p-cientifico"></i>
+        <span class="chip" id="p-pets"></span>
+      </div>
+      <div class="linhas" id="p-linhas"></div>
+      <div class="cartao-texto"><h2>Cuidados</h2><p id="p-cuidados"></p></div>
+      <div class="cartao-texto"><h2>Curiosidade</h2><p id="p-curiosidade"></p></div>
+      <p class="c-detalhe" id="p-outros-nomes"></p>
+      <p class="c-detalhe" id="p-pets-obs"></p>
+      <details class="c-fontes">
+        <summary>Fontes</summary>
+        <ul id="p-fontes"></ul>
+      </details>
+      <p class="data-salva" id="p-data"></p>
+      <button type="button" class="btn btn-primario" id="p-salvar"></button>
+    </section>
+
+    <!-- ================= CONFIGURAÇÕES ================= -->
+    <section class="tela" data-tela="config" aria-labelledby="t-config">
+      <header class="topo topo-voltar">
+        <a class="btn-icone" href="#/inicio" aria-label="Voltar">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <h1 id="t-config" class="titulo-editorial">Configurações</h1>
+      </header>
+
+      <fieldset class="grupo">
+        <legend>Aparência</legend>
+        <div class="segmentado" role="radiogroup" aria-label="Tema">
+          <label><input type="radio" name="tema" value="sistema" /><span>Sistema</span></label>
+          <label><input type="radio" name="tema" value="light" /><span>Claro</span></label>
+          <label><input type="radio" name="tema" value="dark" /><span>Escuro</span></label>
+        </div>
+        <p class="ajuda">A câmera fica sempre escura, em qualquer tema.</p>
+      </fieldset>
+
+      <div class="grupo">
+        <h2 class="legenda">Dados</h2>
+        <button type="button" class="linha-config" id="limpar-colecao">
+          <span>Apagar minha coleção</span><small id="qtd-colecao"></small>
+        </button>
+        <p class="ajuda">A coleção fica guardada só neste celular.</p>
+      </div>
+
+      <div class="grupo">
+        <h2 class="legenda">Sobre</h2>
+        <details class="linha-config">
+          <summary>Licenças de terceiros</summary>
+          <ul class="licencas">
+            <li><b>TensorFlow.js</b> · Apache 2.0</li>
+            <li><b>MobileNet V2</b> · Apache 2.0</li>
+            <li><b>AIY Plants V1</b> (Google) · Apache 2.0</li>
+            <li><b>Inter</b> · SIL Open Font License 1.1</li>
+            <li><b>DM Serif Display</b> · SIL Open Font License 1.1</li>
+          </ul>
+        </details>
+        <p class="linha-config linha-info"><span>Funciona sem internet</span><small id="info-offline">—</small></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= Barra inferior (some na câmera) ================= -->
+  <nav class="nav-inferior" id="nav" aria-label="Principal">
+    <a href="#/inicio" data-area="inicio">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <span>Início</span>
+    </a>
+    <a href="#/identificar" data-area="identificar">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      <span>Identificar</span>
+    </a>
+    <a href="#/colecao" data-area="colecao">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M7 20h10M12 20v-6M12 14c-4 0-6-3-6-7 4 0 6 2.5 6 7zM12 14c0-3.5 2-6 6-6 0 3.5-2 6-6 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Minha coleção</span>
+      <span class="badge hidden" id="badge-colecao"></span>
+    </a>
+  </nav>
+
+  <div class="aviso hidden" id="aviso" role="status" aria-live="polite"></div>
 
   <canvas id="recorte" width="224" height="224" hidden></canvas>
   <script type="module" src="/src/main.ts"></script>

@@ -21,6 +21,34 @@ export interface Extrator {
 
 const unitario = (v: tf.Tensor1D): tf.Tensor1D => tf.div(v, tf.maximum(tf.norm(v), 1e-12));
 
+/**
+ * `fetch` que conta os bytes recebidos e avisa a fração baixada da rede (0–0,99).
+ * O onProgress do TF.js só avança quando um arquivo inteiro termina: com os 14 MB
+ * da MobileNet num arquivo só, a barra ficava parada perto de 55%.
+ * Só muda como o download é acompanhado; os bytes entregues ao TF.js são os mesmos.
+ */
+function fetchComProgresso(id: string, progresso?: (fracao: number) => void): typeof fetch | undefined {
+  if (!progresso) return undefined;
+  const esperado = (PESO_DOWNLOAD[id] ?? 1) * 1e6;
+  let recebido = 0;
+  return async (entrada, init) => {
+    const r = await fetch(entrada, init);
+    if (!r.body) return r;
+    const leitor = r.body.getReader();
+    const corpo = new ReadableStream<Uint8Array>({
+      async pull(ctrl) {
+        const { done, value } = await leitor.read();
+        if (done) { ctrl.close(); return; }
+        recebido += value.byteLength;
+        progresso(Math.min(recebido / esperado, 0.99));
+        ctrl.enqueue(value);
+      },
+      cancel: (motivo) => leitor.cancel(motivo),
+    });
+    return new Response(corpo, { status: r.status, statusText: r.statusText, headers: r.headers });
+  };
+}
+
 /** MobileNet V2 (ImageNet): descreve a aparência geral da imagem. */
 export class ExtratorMobileNet implements Extrator {
   readonly id = "mobilenet-v2-1.0";
@@ -28,8 +56,9 @@ export class ExtratorMobileNet implements Extrator {
   private net?: mobilenet.MobileNet;
 
   async carregar(base: string, progresso?: (fracao: number) => void): Promise<void> {
-    const modelUrl = tf.io.http(base + "mobilenet/model.json", { onProgress: progresso });
+    const modelUrl = tf.io.http(base + "mobilenet/model.json", { fetchFunc: fetchComProgresso(this.id, progresso) });
     this.net = await mobilenet.load({ version: 2, alpha: 1.0, modelUrl });
+    progresso?.(1);
   }
 
   extrair(pixels: tf.Tensor3D): tf.Tensor1D {
@@ -50,7 +79,8 @@ export class ExtratorAiy implements Extrator {
   private modelo?: GraphModel;
 
   async carregar(base: string, progresso?: (fracao: number) => void): Promise<void> {
-    this.modelo = await loadGraphModel(base + "aiy/model.json", { onProgress: progresso });
+    this.modelo = await loadGraphModel(base + "aiy/model.json", { fetchFunc: fetchComProgresso(this.id, progresso) });
+    progresso?.(1);
   }
 
   extrair(pixels: tf.Tensor3D): tf.Tensor1D {
@@ -61,8 +91,8 @@ export class ExtratorAiy implements Extrator {
   }
 }
 
-/** Peso de cada rede no progresso do carregamento (≈ tamanho do download). */
-export const PESO_DOWNLOAD: Record<string, number> = { "mobilenet-v2-1.0": 14, "aiy-plants-v1": 4.9 };
+/** Tamanho de cada rede em MB (model.json + pesos): peso no progresso e total esperado de bytes. */
+export const PESO_DOWNLOAD: Record<string, number> = { "mobilenet-v2-1.0": 14.04, "aiy-plants-v1": 5.09 };
 
 /** Ordem fixa: é a ordem dos blocos no vetor híbrido gravado no modelo de plantas. */
 export const criarExtratores = (): Extrator[] => [new ExtratorMobileNet(), new ExtratorAiy()];

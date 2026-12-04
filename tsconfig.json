@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "ferramentas", "vite.config.ts"]
+  "include": ["src", "ferramentas", "prototipo", "vite.config.ts"]
 }
